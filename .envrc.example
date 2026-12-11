@@ -1,0 +1,3 @@
+# Source this (or add it to .envrc) to get REA on PATH in this workspace.
+# REA is an external developer tool: see docs/REA.md and scripts/install-rea.sh
+export PATH="$HOME/.local/rea-toolchain/bin:$PATH"

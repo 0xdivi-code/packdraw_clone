@@ -30,3 +30,7 @@ dist-ssr
 rea/
 node_modules/
 >>>>>>> 8592b5d4d7087ab9d0031ba1df9998de16608b81
+
+# REA (Reverse Engineer Anything) external toolchain — see docs/REA.md
+.npm-cache/
+.rea/

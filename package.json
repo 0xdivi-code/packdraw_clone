@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "rea:install": "bash scripts/install-rea.sh",
+    "rea:doctor": "bash scripts/install-rea.sh --check && $HOME/.local/rea-toolchain/bin/rea doctor"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.1",
