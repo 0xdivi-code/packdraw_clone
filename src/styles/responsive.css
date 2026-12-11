@@ -111,13 +111,11 @@
   }
 }
 @media (min-width: 1650px) {
-  .pack-fan {
-    max-width: 1350px;
-    height: 355px;
-    --pack-width: 185px;
+  .wheel-stage {
+    height: 352px;
   }
-  .fan-card {
-    top: calc(39px + var(--y));
+  .wheel-card {
+    width: 156px;
   }
   .hero-copy {
     margin-top: 14px;
@@ -175,6 +173,14 @@
   }
   .hero-ctas .btn {
     min-height: 45px;
+  }
+  .howit-head h2,
+  .new-packs-head h2,
+  .home-faq > h2 {
+    font-size: 28px;
+  }
+  .new-packs-grid .pack-art {
+    max-height: 320px;
   }
 }
 @media (max-width: 1250px) {
@@ -341,6 +347,15 @@
   .dashboard-shortcuts strong {
     font-size: 9px;
   }
+  .new-packs-grid {
+    gap: 22px 16px;
+  }
+  .howit-card {
+    padding: 20px;
+  }
+  .home-banner-copy {
+    padding: 26px;
+  }
 }
 @media (max-width: 1080px) {
   .container {
@@ -388,14 +403,11 @@
   .feed-card > strong {
     font-size: 12px;
   }
-  .pack-fan {
-    width: calc(100% - 30px);
-    --pack-width: 13.25vw;
-    height: 25.4vw;
+  .wheel-stage {
+    height: 26vw;
   }
-  .fan-card {
-    height: calc(var(--pack-width) * 1.55);
-    top: calc(27px + var(--y) * 0.77);
+  .wheel-card {
+    width: 13.6vw;
   }
   .hero-copy {
     margin-top: 12px;
@@ -530,6 +542,12 @@
   .dashboard-shortcuts img {
     right: 3%;
     width: 26%;
+  }
+  .new-packs-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .new-packs-grid .new-pack:nth-child(5) {
+    display: none;
   }
 }
 @media (max-width: 930px) {
@@ -759,6 +777,29 @@
   .banner-copy p {
     max-width: 310px;
   }
+  .howit-grid {
+    grid-template-columns: 1fr;
+  }
+  .howit-pick {
+    grid-row: auto;
+  }
+  .pick-fan {
+    min-height: 240px;
+  }
+  .howit-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .home-banner {
+    flex-direction: column;
+  }
+  .home-banner-art {
+    width: 100%;
+    min-height: 176px;
+  }
+  .home-faq-grid {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 760px) {
   .desktop-nav,
@@ -827,21 +868,11 @@
   .hero {
     padding-bottom: 26px;
   }
-  .pack-fan {
-    width: 111%;
-    margin-left: -5.5%;
-    height: 225px;
-    --pack-width: 16vw;
+  .wheel-stage {
+    height: 28vw;
   }
-  .fan-card {
-    top: calc(23px + var(--y) * 0.65);
-    height: calc(var(--pack-width) * 1.65);
-  }
-  .fan-0 {
-    left: 3.4%;
-  }
-  .fan-5 {
-    left: 96.6%;
+  .wheel-card {
+    width: 15vw;
   }
   .hero-copy {
     margin-top: 6px;
@@ -924,21 +955,6 @@
   }
   .section-title h2 {
     font-size: 21px;
-  }
-  .how-section {
-    margin-top: 35px;
-  }
-  .how-grid {
-    gap: 11px;
-  }
-  .how-grid > div {
-    padding: 16px;
-  }
-  .how-grid h3 {
-    font-size: 16px;
-  }
-  .how-grid p {
-    font-size: 11px;
   }
   .workspace {
     padding-top: 21px;
@@ -1252,6 +1268,77 @@
   .auth-modal .modal-body > h3 {
     font-size: 22px;
   }
+  .howit {
+    margin-top: 34px;
+  }
+  .howit-head h2,
+  .new-packs-head h2,
+  .home-faq > h2 {
+    font-size: 21px;
+  }
+  .howit-card {
+    padding: 16px;
+    gap: 14px;
+  }
+  .pick-fan {
+    min-height: 214px;
+  }
+  .pick-fan-card {
+    width: 104px;
+  }
+  .pick-1 {
+    transform: translate(-58px, 10px) rotate(-11deg);
+  }
+  .pick-2 {
+    transform: translate(58px, 10px) rotate(11deg);
+  }
+  .unbox-chip {
+    width: 62px;
+  }
+  .unbox-chip img {
+    width: 44px;
+    height: 44px;
+  }
+  .ship-row img {
+    width: 42px;
+    height: 42px;
+  }
+  .new-packs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  .new-packs-grid .new-pack:nth-child(5),
+  .new-packs-grid .new-pack:nth-child(4) {
+    display: none;
+  }
+  .new-packs,
+  .home-banner,
+  .home-faq {
+    margin-top: 34px;
+  }
+  .home-banner-art {
+    min-height: 150px;
+  }
+  .home-banner-art:before {
+    width: 86px;
+  }
+  .home-banner-art:after {
+    width: 86px;
+  }
+  .home-banner-copy {
+    padding: 20px;
+  }
+  .home-banner-copy h2 {
+    font-size: 19px;
+  }
+  .faq-item > button {
+    font-size: 13px;
+    padding: 13px 0;
+  }
+  .home-faq-note {
+    font-size: 10px;
+    text-align: center;
+  }
 }
 @media (max-width: 560px) {
   .container {
@@ -1299,19 +1386,11 @@
   .brand {
     gap: 5px;
   }
-  .pack-fan {
-    width: 154%;
-    margin-left: -27%;
-    height: 208px;
-    --pack-width: 20.7vw;
+  .wheel-stage {
+    height: 244px;
   }
-  .fan-card {
-    height: calc(var(--pack-width) * 1.8);
-    top: calc(26px + var(--y) * 0.52);
-  }
-  .fan-card.fan-0,
-  .fan-card.fan-5 {
-    opacity: 0.62;
+  .wheel-card {
+    width: 128px;
   }
   .hero-copy {
     margin-top: 2px;
@@ -1473,31 +1552,6 @@
   .pack-price {
     font-size: 12px;
     margin-top: 9px;
-  }
-  .how-grid {
-    grid-template-columns: 1fr;
-  }
-  .how-grid > div {
-    padding: 18px 20px 18px 64px;
-    min-height: 94px;
-  }
-  .how-grid > div > svg {
-    position: absolute;
-    left: 20px;
-    top: 22px;
-    width: 23px;
-  }
-  .how-grid h3 {
-    margin: 0 0 5px;
-  }
-  .how-grid p {
-    font-size: 12px;
-    max-width: 90%;
-  }
-  .how-num {
-    font-size: 8px;
-    right: 12px;
-    top: 12px;
   }
   .section-title {
     gap: 10px;
@@ -2681,8 +2735,11 @@
   .mobile-toggle {
     width: 25px;
   }
-  .pack-fan {
-    height: 187px;
+  .wheel-stage {
+    height: 208px;
+  }
+  .wheel-card {
+    width: 108px;
   }
   .hero h1 {
     font-size: 33px;
@@ -2739,6 +2796,51 @@
   .raffle-user .truncate {
     max-width: 60px;
   }
+  .pick-fan {
+    min-height: 196px;
+  }
+  .pick-fan-card {
+    width: 96px;
+  }
+  .pick-1 {
+    transform: translate(-50px, 9px) rotate(-10deg);
+  }
+  .pick-2 {
+    transform: translate(50px, 9px) rotate(10deg);
+  }
+  .new-pack-action {
+    opacity: 1;
+    transform: none;
+    width: 26px;
+    height: 26px;
+  }
+  .home-banner-art {
+    min-height: 132px;
+  }
+  .home-banner-art:before {
+    width: 70px;
+    left: 15%;
+  }
+  .home-banner-art:after {
+    width: 70px;
+    left: 42%;
+  }
+  .home-banner-copy {
+    padding: 16px;
+    gap: 9px;
+  }
+  .home-banner-copy h2 {
+    font-size: 17px;
+  }
+  .home-banner-copy p {
+    font-size: 12px;
+  }
+  .faq-item {
+    padding: 1px 14px;
+  }
+  .home-faq-note {
+    margin-top: 20px;
+  }
   .home-collection .section-title h2 {
     font-size: 18px;
   }
@@ -2747,7 +2849,9 @@
   html {
     scroll-behavior: auto !important;
   }
-  .fan-card,
+  .wheel-rotor,
+  .pick-fan-card,
+  .unbox-track,
   .pack-art,
   .live-item,
   .pack-tile,
