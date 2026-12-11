@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import './styles/core.css';
+@import './styles/home.css';
+@import './styles/pages.css';
+@import './styles/dialogs.css';
+@import './styles/responsive.css';

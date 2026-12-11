@@ -1,0 +1,21 @@
+HTTP/2 200 
+date: Fri, 11 Dec 2026 16:49:26 GMT
+content-type: image/png
+content-length: 281883
+cf-ray: a685fb8e7f473f72-DFW
+cf-cache-status: REVALIDATED
+accept-ranges: bytes
+access-control-allow-origin: *
+age: 0
+cache-control: public, max-age=14400, must-revalidate
+content-disposition: inline; filename="coal-or-cars.png"
+etag: "7c66efcbfd093484ab250a91bc64a548"
+last-modified: Fri, 11 Dec 2026 16:47:14 GMT
+server: cloudflare
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-vercel-cache: MISS
+x-vercel-id: cle1::q7vpv-1797007634401-c4ae5223eca0
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=fY5ZO4t8Yv%2FWQZUt50iXnXLNE5KPlZpHFOOalbl5Lon0WbunB1rgeWShhd2OWmUvQVxpvM2Nj9dTAHhL4XGpL4RaX32hT2Godq2hakRMRuycYbspt9vFuJpwQZYoTHct0AK0UwjrgShDKORf"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+alt-svc: h3=":443"; ma=86400
+

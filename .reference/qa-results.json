@@ -1,0 +1,20 @@
+{
+  "tests": [
+    "Registration, validation, persisted local profile, dashboard",
+    "Pack search, reset, collection, sorting, volatility filters",
+    "Pack opening, trophy persistence, cart add/edit/remove/empty states",
+    "Community pack creation and catalog visibility",
+    "Profile editing, avatar generation, safe unverified state",
+    "Deposit methods, promo validation, currency search, non-payable QR and copy",
+    "All advent states, gift reveal, one-time claim persistence",
+    "Battle creation, player/mode settings, replay, result and filters",
+    "Deal calculator, probability presets, preview roll, sorting and pagination",
+    "Draw validation, active tiles, score/bust state and history",
+    "Raffle/race tabs, trophy case, locked level rewards",
+    "All fourteen account sections, theme and privacy settings",
+    "Live activity updates from real local opens",
+    "Direct state links, English aliases and refreshes",
+    "Mobile navigation, modals, searchable help center"
+  ],
+  "runtimeErrors": []
+}
