@@ -1,0 +1,4 @@
+# External toolchain and third-party project installs — not part of this repo
+.tools/
+rea/
+node_modules/
