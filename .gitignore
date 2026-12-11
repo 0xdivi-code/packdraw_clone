@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Logs
 logs
 *.log
@@ -23,3 +24,9 @@ dist-ssr
 *.sln
 *.sw?
 .vite-source-tags.js
+=======
+# External toolchain and third-party project installs — not part of this repo
+.tools/
+rea/
+node_modules/
+>>>>>>> 8592b5d4d7087ab9d0031ba1df9998de16608b81
