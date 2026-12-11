@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Snowflake,
   Sparkles,
+  Star,
   Swords,
   Trash2,
   Trophy,
@@ -27,22 +28,29 @@ import {
   X,
 } from 'lucide-react'
 import {
-  ADVENT_DAY,
+  adventDay,
+  adventGift,
+  adventState,
   art,
-  contentsOf,
+  battleSeats,
   currencies,
   dealProducts,
-  dropOdds,
   handles,
   luxuryPacks,
   money,
   packs,
   products,
-  random,
   sampleBattles,
+  type Battle,
   type Pack,
   type Product,
 } from '../lib/data'
+import {
+  battleRoundValue,
+  lootTable,
+  rollPack,
+  settleBattle,
+} from '../lib/gameLogic'
 import {
   type Dialog,
   type Trophy as SavedTrophy,
@@ -147,14 +155,20 @@ function Modal({
   )
 }
 function AuthDialog({ mode }: { mode?: string }) {
-  const { username, login, notify, open } = useVault()
+  const { username, login, logout, notify, open, accountId, profile: profileName } =
+    useVault()
   const [name, setName] = useState(mode === 'signin' ? username : '')
   const [err, setErr] = useState('')
+  const [step, setStep] = useState<'form' | 'done'>('form')
   const nav = useNavigate()
   const register = mode !== 'signin'
+  const startOver = () => {
+    logout()
+    open({ type: 'auth', mode: 'register' })
+  }
   return (
     <Modal
-      title={register ? 'Create your free account' : 'Welcome back'}
+      title={step === 'done' ? 'Demo profile ready' : register ? 'Create your free account' : 'Welcome back'}
       className="auth-modal"
     >
       <div className="modal-body">
@@ -163,72 +177,115 @@ function AuthDialog({ mode }: { mode?: string }) {
           <Mark size={45} />
           <img src={art('gift-giving')} alt="" />
         </div>
-        <span className="eyebrow">YOUR PERSONAL VAULT</span>
-        <h3>
-          {register
-            ? 'A new collection starts here.'
-            : 'Step back into your vault.'}
-        </h3>
-        <p>
-          Choose a username to {register ? 'create' : 'open'} a local demo
-          profile. No password or payment details needed.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!/^[\w-]{3,24}$/.test(name.trim()))
-              return setErr(
-                'Choose a username with 3–24 letters, numbers, underscores, or hyphens.',
-              )
-            login(name.trim())
-            notify(
-              register
-                ? 'Your demo vault is ready'
-                : 'Welcome back to your demo vault',
-            )
-            nav('/dashboard')
-          }}
-        >
-          <label className="field-label" htmlFor="demo-name">
-            Username
-          </label>
-          <input
-            id="demo-name"
-            className="input full"
-            placeholder="e.g. winter_collector"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value)
-              setErr('')
-            }}
-            maxLength={24}
-            autoComplete="nickname"
-          />
-          {err && <p className="field-error">{err}</p>}
-          <button className="btn blue full" type="submit">
-            {register ? 'Create demo account' : 'Enter demo vault'}
-            <ArrowRight size={16} />
-          </button>
-        </form>
-        <button
-          className="auth-switch"
-          onClick={() =>
-            open({ type: 'auth', mode: register ? 'signin' : 'register' })
-          }
-        >
-          {register
-            ? 'Already have a local profile? Sign in'
-            : 'New to LootVault? Create an account'}
-        </button>
-        <DemoNote>
-          Browser-local profile. No real authentication or financial services.
-        </DemoNote>
+        {step === 'done' ? (
+          <>
+            <span className="eyebrow">YOUR PERSONAL VAULT</span>
+            <h3>Welcome, {username}.</h3>
+            <p>
+              Your demo profile is stored in this browser only. It has account
+              reference <b>{accountId}</b>, and no password, email, or payment
+              method was collected.
+            </p>
+            <button
+              className="btn blue full"
+              onClick={() => {
+                login(username)
+                nav('/dashboard')
+              }}
+            >
+              Enter your vault <ArrowRight size={16} />
+            </button>
+            <button className="auth-switch" onClick={startOver}>
+              Use a different username
+            </button>
+            <DemoNote>
+              Browser-local profile. Clearing site data removes it.
+            </DemoNote>
+          </>
+        ) : (
+          <>
+            <span className="eyebrow">YOUR PERSONAL VAULT</span>
+            <h3>
+              {register
+                ? 'A new collection starts here.'
+                : 'Step back into your vault.'}
+            </h3>
+            <p>
+              Choose a username to {register ? 'create' : 'open'} a local demo
+              profile. No password or payment details needed.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!/^[\w-]{3,24}$/.test(name.trim()))
+                  return setErr(
+                    'Choose a username with 3–24 letters, numbers, underscores, or hyphens.',
+                  )
+                if (register) {
+                  if (name.trim() === username) {
+                    setErr('That name is already taken by this demo profile.')
+                    return
+                  }
+                  profileName(name.trim())
+                  setErr('')
+                  setStep('done')
+                  return
+                }
+                login(name.trim())
+                notify('Welcome back to your demo vault')
+                nav('/dashboard')
+              }}
+            >
+              <label className="field-label" htmlFor="demo-name">
+                Username
+              </label>
+              <input
+                id="demo-name"
+                className="input full"
+                placeholder="e.g. winter_collector"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setErr('')
+                }}
+                maxLength={24}
+                autoComplete="nickname"
+                aria-invalid={!!err}
+                aria-describedby={err ? 'demo-name-error' : undefined}
+              />
+              {err && (
+                <p className="field-error" id="demo-name-error" role="alert">
+                  {err}
+                </p>
+              )}
+              <button className="btn blue full" type="submit">
+                {register ? 'Create demo account' : 'Enter demo vault'}
+                <ArrowRight size={16} />
+              </button>
+            </form>
+            <button
+              className="auth-switch"
+              onClick={() =>
+                open({ type: 'auth', mode: register ? 'signin' : 'register' })
+              }
+            >
+              {register
+                ? 'Already have a local profile? Sign in'
+                : 'New to LootVault? Create an account'}
+            </button>
+            <DemoNote>
+              Browser-local profile. No real authentication or financial
+              services.
+            </DemoNote>
+          </>
+        )}
       </div>
     </Modal>
   )
 }
 function CartDialog() {
-  const { cart, setQty, customPacks, close, open } = useVault()
+  const { cart, setQty, customPacks, close, open, clearCart, notify } =
+    useVault()
   const all = [...customPacks, ...packs]
   const entries = Object.entries(cart)
     .map(([id, n]) => ({ pack: all.find((p) => p.id === id), n }))
@@ -283,20 +340,46 @@ function CartDialog() {
               </div>
             ))}
             <div className="cart-total">
-              <span>Illustrative total</span>
+              <span>
+                {entries.reduce((v, e) => v + e.n, 0)} packs · illustrative
+                total
+              </span>
               <strong>{money(total)}</strong>
             </div>
             <div className="dialog-actions">
-              <DemoNote>
-                No checkout or charges. Try a free preview instead.
-              </DemoNote>
               <button
-                className="btn blue"
+                className="btn subtle"
+                onClick={() => {
+                  clearCart()
+                  notify('Cart cleared')
+                }}
+              >
+                <Trash2 size={14} />
+                Clear
+              </button>
+              <button
+                className="btn subtle"
                 onClick={() => open({ type: 'pack', id: entries[0].pack.id })}
               >
-                Preview pack <ArrowRight size={14} />
+                Preview pack
+              </button>
+              <button
+                className="btn blue"
+                onClick={() =>
+                  open({
+                    type: 'info',
+                    title: 'Checkout is a demo preview',
+                    text: `Your cart holds ${entries.reduce((v, e) => v + e.n, 0)} pack(s) worth ${money(total)}. No payment provider is connected and nothing will be charged. Open any pack for a free demo reveal instead.`,
+                  })
+                }
+              >
+                <ShoppingBag size={14} />
+                Checkout
               </button>
             </div>
+            <DemoNote>
+              No payment is taken. Every pack has a free demo opening.
+            </DemoNote>
           </>
         )}
       </div>
@@ -540,10 +623,21 @@ function DepositDialog({ modal }: { modal: Dialog }) {
 }
 function PackDialog({ id }: { id?: string }) {
   const reducedMotion = useReducedMotion()
-  const { customPacks, addCart, collect, log, notify, open } = useVault()
+  const {
+    customPacks,
+    addCart,
+    collect,
+    log,
+    notify,
+    open,
+    favorites,
+    toggleFavorite,
+  } = useVault()
   const pack = [...customPacks, ...packs].find((p) => p.id === id) || packs[0]
   const [result, setResult] = useState<Product | null>(null)
   const [opening, setOpening] = useState(false)
+  const [quantity, setQuantity] = useState(1)
+  const [tab, setTab] = useState<'contents' | 'odds'>('contents')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
     () => () => {
@@ -551,15 +645,13 @@ function PackDialog({ id }: { id?: string }) {
     },
     [],
   )
-  const content = contentsOf(pack)
-  const odds = dropOdds(content.length)
+  const table = lootTable(pack)
+  const favoured = favorites.includes(pack.id)
   const reveal = () => {
     setOpening(true)
     setResult(null)
     timer.current = setTimeout(() => {
-      let pick = random() * 100
-      const index = odds.findIndex((n) => (pick -= n) < 0)
-      const item = content[Math.max(0, index)]
+      const { product: item } = rollPack(table)
       collect(item, pack.name)
       log('Pack', `${pack.name} → ${item.name}`, money(item.value), 'Demo open')
       setResult(item)
@@ -583,25 +675,55 @@ function PackDialog({ id }: { id?: string }) {
           <div className="row gap-2">
             <span className="neutral-tag">{pack.volatility} volatility</span>
             <DemoLabel />
+            <button
+              className={`icon-btn favourite-toggle ${favoured ? 'on' : ''}`}
+              aria-label={
+                favoured ? 'Remove from favourites' : 'Save to favourites'
+              }
+              aria-pressed={favoured}
+              onClick={() => {
+                toggleFavorite(pack.id)
+                notify(
+                  favoured ? 'Removed from favourites' : 'Saved to favourites',
+                )
+              }}
+            >
+              <Star size={15} fill={favoured ? 'currentColor' : 'none'} />
+            </button>
           </div>
           {result ? (
-            <motion.div
-              className="reveal-result"
-              initial={{ opacity: 0.5, y: reducedMotion ? 0 : 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.25 }}
-            >
-              <img src={result.image} alt={result.name} />
-              <ProductBadge product={result} />
-              <h3>{result.name}</h3>
-              <b>
-                {money(result.value)} <small>demo value</small>
-              </b>
-              <p>
-                <Check size={13} />
-                Saved to your trophy case
-              </p>
-            </motion.div>
+            <>
+              <motion.div
+                className="reveal-result"
+                initial={{ opacity: 0.5, y: reducedMotion ? 0 : 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.25 }}
+              >
+                <img src={result.image} alt={result.name} />
+                <ProductBadge product={result} />
+                <h3>{result.name}</h3>
+                <b>
+                  {money(result.value)} <small>demo value</small>
+                </b>
+                <p>
+                  <Check size={13} />
+                  Saved to your trophy case
+                </p>
+              </motion.div>
+              <div className="reveal-actions">
+                <button className="btn blue full" onClick={reveal}>
+                  <Sparkles size={15} />
+                  Open another
+                </button>
+                <button
+                  className="btn subtle full"
+                  onClick={() => open({ type: 'trophies' })}
+                >
+                  <Trophy size={15} />
+                  Trophy case
+                </button>
+              </div>
+            </>
           ) : (
             <>
               <p className="detail-intro">
@@ -615,48 +737,85 @@ function PackDialog({ id }: { id?: string }) {
                 <span>Pack value</span>
                 <strong>{money(pack.price)}</strong>
               </div>
+              <div className="segmented detail-tabs">
+                <button
+                  className={tab === 'contents' ? 'selected' : ''}
+                  onClick={() => setTab('contents')}
+                >
+                  Possible contents
+                </button>
+                <button
+                  className={tab === 'odds' ? 'selected' : ''}
+                  onClick={() => setTab('odds')}
+                >
+                  Drop odds
+                </button>
+              </div>
               <div className="loot-table">
                 <div className="loot-header">
                   <span>Possible contents</span>
                   <span>Odds</span>
                 </div>
-                {content.map((p, i) => (
+                {table.map(({ product: p, odds }) => (
                   <div key={p.id}>
                     <img src={p.image} alt="" />
                     <span>{p.name}</span>
-                    <b>{odds[i]}%</b>
+                    <b>
+                      {tab === 'odds'
+                        ? `${odds.toFixed(2)}% · 1 in ${(100 / odds).toFixed(0)}`
+                        : `${odds}%`}
+                    </b>
                   </div>
                 ))}
               </div>
+              <div className="qty-row">
+                <span>Quantity</span>
+                <div className="mini-stepper">
+                  <button
+                    aria-label="Decrease quantity"
+                    disabled={quantity <= 1}
+                    onClick={() => setQuantity(quantity - 1)}
+                  >
+                    <Minus size={13} />
+                  </button>
+                  <b>{quantity}</b>
+                  <button
+                    aria-label="Increase quantity"
+                    disabled={quantity >= 99}
+                    onClick={() => setQuantity(quantity + 1)}
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+                <small>{money(pack.price * quantity)}</small>
+              </div>
+              <button className="btn blue full" disabled={opening} onClick={reveal}>
+                {opening ? (
+                  <>
+                    <span className="spinner" />
+                    Opening pack…
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} />
+                    Open demo pack
+                  </>
+                )}
+              </button>
+              <button
+                className="btn subtle full"
+                disabled={opening}
+                onClick={() => {
+                  addCart(pack.id, quantity)
+                  notify(
+                    `${pack.name}${quantity > 1 ? ` ×${quantity}` : ''} added to your cart`,
+                  )
+                }}
+              >
+                <ShoppingBag size={15} /> Add {quantity} to Cart
+              </button>
             </>
           )}
-          <button className="btn blue full" disabled={opening} onClick={reveal}>
-            {opening ? (
-              <>
-                <span className="spinner" />
-                Opening pack…
-              </>
-            ) : (
-              <>
-                <Sparkles size={16} />
-                {result ? 'Open another demo pack' : 'Open demo pack'}
-              </>
-            )}
-          </button>
-          <button
-            className="btn subtle full"
-            disabled={opening}
-            onClick={() => {
-              if (result) open({ type: 'trophies' })
-              else {
-                addCart(pack.id)
-                notify(`${pack.name} added to your cart`)
-              }
-            }}
-          >
-            {result ? <Trophy size={15} /> : <ShoppingBag size={15} />}{' '}
-            {result ? 'View trophy case' : 'Add to Cart'}
-          </button>
         </div>
       </div>
       <div className="detail-foot">
@@ -813,58 +972,73 @@ function CreatePack() {
   )
 }
 function BattleDialog({ id }: { id?: string }) {
-  const { battles, username, avatar, log, finishBattle } = useVault()
-  const b =
+  const {
+    battles,
+    username,
+    avatar,
+    log,
+    finishBattle,
+    joinBattle,
+    leaveBattle,
+    notify,
+  } = useVault()
+  const source =
     [...battles, ...sampleBattles].find((x) => x.id === id) || sampleBattles[0]
+  const b: Battle =
+    [...battles].find((x) => x.id === id) || source
+  const seats = battleSeats(b)
+  const joined = !!b.joined
   const [round, setRound] = useState(-1)
-  const [scores, setScores] = useState<number[]>(Array(b.players).fill(0))
+  const [scores, setScores] = useState<number[]>(Array(seats).fill(0))
   const [winner, setWinner] = useState(-1)
+  const [winnings, setWinnings] = useState<number[]>([])
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const own = b.id.startsWith('D')
   useEffect(
     () => () => {
       if (timer.current) clearInterval(timer.current)
     },
     [],
   )
+  const finished = b.status === 'Finished'
   const run = () => {
-    if (timer.current) return
+    if (timer.current || finished) return
     let r = 0
-    let values: number[] = Array(b.players).fill(0)
+    let values: number[] = Array(seats).fill(0)
     setRound(0)
     setWinner(-1)
+    setWinnings([])
     setScores(values)
     timer.current = setInterval(() => {
+      const pack = packs.find((p) => p.id === b.packIds[r]) || packs[0]
       r++
-      const p = packs.find((p) => p.id === b.packIds[r - 1]) || packs[0]
-      values = values.map(
-        (v) => v + Math.round(p.price * (0.15 + random() * 1.8) * 100) / 100,
-      )
+      values = values.map((v) => v + battleRoundValue(pack))
       setScores([...values])
       setRound(r)
       playChime()
       if (r >= b.packIds.length) {
         clearInterval(timer.current!)
         timer.current = null
-        let win = values.indexOf(Math.max(...values))
-        if (b.mode === 'Jackpot') {
-          let t = random() * values.reduce((a, n) => a + n, 0)
-          win = Math.max(
-            0,
-            values.findIndex((v) => (t -= v) <= 0),
-          )
-        }
-        setWinner(b.mode === 'Share' ? -2 : win)
+        const outcome = settleBattle(b.mode, values)
+        setWinner(outcome.winner)
+        setWinnings(outcome.winnings)
         log(
           'Battle',
           `${b.mode} battle #${b.id} · ${r} packs`,
-          money(values[0]),
+          money(outcome.winnings[0] || 0),
           'Demo replay',
         )
-        if (own) finishBattle(b.id)
+        if (b.local) finishBattle(b.id)
       }
     }, 700)
   }
+  const status = () =>
+    winner !== -1
+      ? winner === -2
+        ? 'Demo battle complete · pot shared equally'
+        : `Demo battle complete · ${winner === 0 && joined ? username : handles[winner]} takes the pot`
+      : round >= 0
+        ? `Opening pack ${Math.min(round + 1, b.packIds.length)} of ${b.packIds.length}…`
+        : `${b.players}/${seats} collectors · ${b.packIds.length} packs · ${money(b.cost / seats)} entry`
   return (
     <Modal title={`Battle #${b.id}`} wide>
       <div className="modal-body">
@@ -873,13 +1047,19 @@ function BattleDialog({ id }: { id?: string }) {
             <Swords size={13} />
             {b.mode} battle
           </span>
-          <DemoLabel />
+          <span className="row gap-2">
+            <span className={`battle-status ${b.status.toLowerCase()}`}>
+              <i />
+              {b.status}
+            </span>
+            <DemoLabel />
+          </span>
         </div>
         <div className="battle-lineup">
-          {b.packIds.map((id, i) => {
-            const p = packs.find((x) => x.id === id) || packs[0]
+          {b.packIds.map((pid, i) => {
+            const p = packs.find((x) => x.id === pid) || packs[0]
             return (
-              <div key={id} className={round === i ? 'current' : ''}>
+              <div key={pid} className={round === i + 1 ? 'current' : ''}>
                 <PackArt pack={p} />
                 <small>{p.name}</small>
               </div>
@@ -892,43 +1072,73 @@ function BattleDialog({ id }: { id?: string }) {
               key={i}
               className={winner === i || winner === -2 ? 'winner' : ''}
             >
-              <Avatar index={own && i === 0 ? avatar : i + 1} size={34} />
-              <strong>{own && i === 0 ? username : handles[i]}</strong>
-              <b>
-                {money(
-                  b.mode === 'Share' && winner === -2
-                    ? scores.reduce((a, n) => a + n, 0) / scores.length
-                    : score,
-                )}
-              </b>
-              {(winner === i || winner === -2) && (
+              <Avatar
+                index={joined && i === 0 ? avatar : i + 1}
+                size={34}
+              />
+              <strong>
+                {joined && i === 0 ? username : handles[i % handles.length]}
+              </strong>
+              <b>{money(score)}</b>
+              {winnings[i] > 0 && (
                 <span>
                   <Trophy size={12} />
-                  {winner === -2 ? 'Shared result' : 'Top collector'}
+                  {money(winnings[i])}
                 </span>
               )}
             </div>
           ))}
         </div>
-        <div className="battle-play-status" aria-live="polite">
-          {winner !== -1
-            ? 'Demo battle complete'
-            : round >= 0
-              ? `Opening pack ${Math.min(round + 1, b.packIds.length)} of ${b.packIds.length}…`
-              : `${b.players} collectors · ${b.packIds.length} packs · ${money(b.cost)} pack value`}
+        <div className="battle-cost-line">
+          <span>Pot {money(b.cost)}</span>
+          <span>Entry {money(b.cost / seats)}</span>
+          <span>{seats} seats</span>
         </div>
-        <button
-          className="btn blue full"
-          disabled={round >= 0 && winner === -1}
-          onClick={run}
-        >
-          <Swords size={16} />
-          {winner !== -1
-            ? 'Replay demo battle'
-            : round >= 0
-              ? 'Battle in progress…'
-              : 'Start demo replay'}
-        </button>
+        <div className="battle-play-status" aria-live="polite">
+          {status()}
+        </div>
+        <div className="dialog-actions">
+          {!joined && !finished ? (
+            <button
+              className="btn blue"
+              disabled={b.players >= seats}
+              onClick={() => {
+                joinBattle(b.id, source)
+                notify(`Joined battle #${b.id} · demo entry, no fee`)
+              }}
+            >
+              <Plus size={15} />
+              {b.players >= seats ? 'Room is full' : 'Join demo battle'}
+            </button>
+          ) : (
+            joined &&
+            !b.local && (
+              <button
+                className="btn subtle"
+                onClick={() => {
+                  leaveBattle(b.id)
+                  notify('Left the demo battle')
+                }}
+              >
+                Leave battle
+              </button>
+            )
+          )}
+          <button
+            className="btn blue"
+            disabled={(round >= 0 && winner === -1) || finished}
+            onClick={run}
+          >
+            <Swords size={16} />
+            {finished && winner === -1
+              ? 'Battle finished'
+              : winner !== -1
+                ? 'Replay demo battle'
+                : round >= 0
+                  ? 'Battle in progress…'
+                  : 'Start demo replay'}
+          </button>
+        </div>
         <DemoNote>
           Local simulation with demo collectors. No fees or payouts.
         </DemoNote>
@@ -937,10 +1147,40 @@ function BattleDialog({ id }: { id?: string }) {
   )
 }
 function GiftDialog({ day }: { day: number }) {
-  const { claimedDays, claimDay, collect, log, open } = useVault()
-  const [revealed, setRevealed] = useState(false)
-  const claimed = claimedDays.includes(day)
-  const p = products[6]
+  const { claimedDays, claimDay, collect, log, open, notify } = useVault()
+  const today = adventDay()
+  const state = adventState(day, claimedDays, today)
+  const p = adventGift(day)
+  const [revealed, setRevealed] = useState(state === 'Collected')
+  const claim = () => {
+    if (state !== 'Open today') {
+      notify(
+        state === 'Locked'
+          ? `December ${day} unlocks on its own day`
+          : `The December ${day} gift can no longer be opened`,
+      )
+      return
+    }
+    if (!revealed) {
+      setRevealed(true)
+      playChime()
+      return
+    }
+    claimDay(day)
+    collect(p, `Advent · Dec ${day}`)
+    log('Claim', `Advent day ${day}: ${p.name}`, money(p.value), 'Demo item')
+    notify(`Collected ${p.name} · saved to your trophy case`)
+  }
+  const title =
+    state === 'Missed'
+      ? 'This gift has passed'
+      : state === 'Locked'
+        ? 'A surprise is waiting'
+        : state === 'Collected'
+          ? 'In your trophy case'
+          : revealed
+            ? p.name
+            : 'Your daily gift is ready'
   return (
     <Modal title={`Advent gift · December ${day}`}>
       <div className="modal-body gift-modal">
@@ -950,56 +1190,29 @@ function GiftDialog({ day }: { day: number }) {
         </span>
         <div className="gift-globe">
           <img
-            src={revealed || claimed ? p.image : art('snow-globe')}
-            alt={revealed || claimed ? p.name : 'Winter snow globe'}
+            src={revealed || state === 'Collected' ? p.image : art('snow-globe')}
+            alt={revealed || state === 'Collected' ? p.name : 'Winter snow globe'}
           />
-          {!revealed && !claimed && <b>{day}</b>}
+          {!revealed && <b>{day}</b>}
         </div>
-        <h2>
-          {day < ADVENT_DAY
-            ? 'This gift has passed'
-            : day > ADVENT_DAY
-              ? 'A surprise is waiting'
-              : claimed
-                ? 'In your trophy case'
-                : revealed
-                  ? 'Gold Collector Coin'
-                  : 'Your daily gift is ready'}
-        </h2>
+        <h2>{title}</h2>
         <p>
-          {day < ADVENT_DAY
-            ? `The December ${day} gift could only be opened on its day.`
-            : day > ADVENT_DAY
-              ? `This gift is scheduled for December ${day}. It is locked in the December 11 preview.`
-              : claimed
-                ? 'You have already collected this demo gift. Come explore the rest of the collection.'
+          {state === 'Missed'
+            ? `The December ${day} gift could only be opened on its day, December ${day}. Doors do not reopen.`
+            : state === 'Locked'
+              ? `This gift is scheduled to unlock on December ${day}. Until then the door stays sealed.`
+              : state === 'Collected'
+                ? `You collected the ${p.name}, worth ${money(p.value)} in demo value, on December ${day}.`
                 : revealed
-                  ? 'A gold-finished collector coin, with an illustrative value of $75.00.'
-                  : 'Unwrap your December 11 collectible. One gift, just for your demo vault.'}
+                  ? `December ${day} holds the ${p.name}, an illustrative ${money(p.value)} collectible.`
+                  : `Unwrap your December ${day} collectible and save it to your trophy case.`}
         </p>
-        {day === ADVENT_DAY && !claimed ? (
-          <button
-            className="btn blue"
-            onClick={() => {
-              if (!revealed) {
-                setRevealed(true)
-                playChime()
-              } else if (!useVault.getState().claimedDays.includes(day)) {
-                claimDay(day)
-                collect(p, `Advent · Dec ${day}`)
-                log(
-                  'Claim',
-                  `Advent day ${day}: ${p.name}`,
-                  money(p.value),
-                  'Demo item',
-                )
-              }
-            }}
-          >
+        {state === 'Open today' && !claimedDays.includes(day) ? (
+          <button className="btn blue" onClick={claim}>
             <Gift size={16} />
             {revealed ? 'Save demo collectible' : 'Open today’s gift'}
           </button>
-        ) : claimed ? (
+        ) : state === 'Collected' ? (
           <button
             className="btn subtle"
             onClick={() => open({ type: 'trophies' })}
@@ -1007,12 +1220,17 @@ function GiftDialog({ day }: { day: number }) {
             <Trophy size={15} />
             View trophy case
           </button>
-        ) : (
+        ) : today > 0 ? (
           <button
             className="btn subtle"
-            onClick={() => open({ type: 'gift', id: String(ADVENT_DAY) })}
+            onClick={() => open({ type: 'gift', id: String(today) })}
           >
             View today’s gift <ArrowRight size={14} />
+          </button>
+        ) : (
+          <button className="btn subtle" onClick={() => open({ type: 'help' })}>
+            <HelpCircle size={15} />
+            How the calendar works
           </button>
         )}
         <DemoNote>

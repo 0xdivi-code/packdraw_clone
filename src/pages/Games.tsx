@@ -21,16 +21,32 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  BATTLE_MODES,
+  battleCost,
+  battleSeats,
   dealProducts,
   money,
   packs,
-  random,
   sampleBattles,
   winterPacks,
   type Battle,
   type Product,
 } from '../lib/data'
-import { playChime, useVault } from '../lib/store'
+import {
+  DRAW_MAX,
+  DRAW_MIN,
+  DRAW_MULTIPLIERS,
+  HAZARDS,
+  SAFE_TILES,
+  dealMultiplier,
+  dealPrice,
+  dealRoll,
+  drawBombs,
+  drawMultiplier,
+  drawPayout,
+  type Difficulty,
+} from '../lib/gameLogic'
+import { localId, playChime, useVault } from '../lib/store'
 import {
   Avatar,
   Brand,
@@ -43,7 +59,7 @@ import {
 } from '../components/UI'
 import { SearchBox, SelectField } from './Catalog'
 export function Battles() {
-  const { battles, open } = useVault()
+  const { battles, joinedBattles } = useVault()
   const [filter, setFilter] = useState('All battles')
   const [sort, setSort] = useState('Newest first')
   const list = [...battles, ...sampleBattles]
@@ -53,7 +69,8 @@ export function Battles() {
         ? b.cost - a.cost
         : sort === 'Entry: low to high'
           ? a.cost - b.cost
-          : 0,
+          : (b.createdAt || Number(b.id.replace(/\D/g, '')) || 0) -
+            (a.createdAt || Number(a.id.replace(/\D/g, '')) || 0),
     )
   return (
     <Workspace>
@@ -69,7 +86,8 @@ export function Battles() {
         }
       />
       <p className="page-intro">
-        Watch packs open head-to-head. Pick a room to explore a demo battle.
+        Watch packs open head-to-head. Join a room to play a demo round, or
+        create one of your own.
       </p>
       <div className="battle-toolbar">
         <div className="segmented">
@@ -91,54 +109,61 @@ export function Battles() {
         />
       </div>
       <div className="battle-list">
-        {list.map((b) => (
-          <button
-            className="battle-row panel"
-            key={b.id}
-            onClick={() => open({ type: 'battle', id: b.id })}
-          >
-            <div className="battle-row-head">
-              <span className={`mode-chip ${b.mode.toLowerCase()}`}>
-                <Swords size={12} />
-                {b.mode}
-              </span>
-              <span className="battle-id">#{b.id}</span>
-              <span className={`battle-status ${b.status.toLowerCase()}`}>
-                <i />
-                {b.status}
-              </span>
-            </div>
-            <div className="battle-row-body">
-              <div className="battle-mini-packs">
-                {b.packIds.map((id) => {
-                  const p = packs.find((x) => x.id === id)
-                  return p ? <img key={id} src={p.image} alt={p.name} /> : null
-                })}
+        {list.map((b) => {
+          const seats = battleSeats(b)
+          const joined = !!b.joined || joinedBattles.includes(b.id)
+          return (
+            <button
+              className="battle-row panel"
+              key={b.id}
+              onClick={() => useVault.getState().open({ type: 'battle', id: b.id })}
+            >
+              <div className="battle-row-head">
+                <span className={`mode-chip ${b.mode.toLowerCase()}`}>
+                  <Swords size={12} />
+                  {b.mode}
+                </span>
+                <span className="battle-id">#{b.id}</span>
+                {joined && (
+                  <span className="neutral-tag joined-tag">Joined</span>
+                )}
+                <span className={`battle-status ${b.status.toLowerCase()}`}>
+                  <i />
+                  {b.status}
+                </span>
               </div>
-              <div className="battle-members">
-                <div>
-                  {Array.from({ length: b.players }, (_, i) => (
-                    <Avatar
-                      key={i}
-                      index={i + Number(b.id.slice(-1))}
-                      size={26}
-                    />
-                  ))}
+              <div className="battle-row-body">
+                <div className="battle-mini-packs">
+                  {b.packIds.map((id) => {
+                    const p = packs.find((x) => x.id === id)
+                    return p ? <img key={id} src={p.image} alt={p.name} /> : null
+                  })}
                 </div>
-                <small>
-                  {b.players} collectors · {b.packIds.length} packs
-                </small>
+                <div className="battle-members">
+                  <div>
+                    {Array.from({ length: seats }, (_, i) => (
+                      <Avatar
+                        key={i}
+                        index={i + Number(b.id.slice(-1))}
+                        size={26}
+                      />
+                    ))}
+                  </div>
+                  <small>
+                    {b.players}/{seats} collectors · {b.packIds.length} packs
+                  </small>
+                </div>
+                <div className="battle-cost">
+                  <small>Entry</small>
+                  <strong>{money(b.cost / Math.max(1, seats))}</strong>
+                </div>
+                <span className="round-arrow">
+                  <ArrowRight size={16} />
+                </span>
               </div>
-              <div className="battle-cost">
-                <small>Pack value</small>
-                <strong>{money(b.cost)}</strong>
-              </div>
-              <span className="round-arrow">
-                <ArrowRight size={16} />
-              </span>
-            </div>
-          </button>
-        ))}
+            </button>
+          )
+        })}
       </div>
       {!list.length && (
         <Empty
@@ -156,24 +181,26 @@ export function BattleCreate() {
   const { addBattle, open, username, notify } = useVault()
   const [ids, setIds] = useState<string[]>(['stocking-stuffers'])
   const [players, setPlayers] = useState(2)
-  const [mode, setMode] = useState('Classic')
-  const total = ids.reduce(
-    (v, id) => v + (packs.find((p) => p.id === id)?.price || 0),
-    0,
-  )
+  const [mode, setMode] = useState<string>('Classic')
+  const pool = [...winterPacks, ...packs.filter((p) => !p.printed).slice(0, 4)]
+  const total = battleCost(ids, players, mode)
+  const entry = total / players
   const create = () => {
     if (!ids.length) return
     const b: Battle = {
-      id: `D${crypto.getRandomValues(new Uint32Array(1))[0]}`,
+      id: `D${localId().slice(0, 7).toUpperCase()}`,
       mode,
-      players,
+      players: 1,
+      maxPlayers: players,
       cost: total,
       packIds: ids,
       status: 'Open',
       host: username,
+      local: true,
+      joined: true,
     }
     addBattle(b)
-    notify('Demo battle room created')
+    notify(`${mode} battle room created · ${players} seats`)
     open({ type: 'battle', id: b.id })
   }
   return (
@@ -194,32 +221,30 @@ export function BattleCreate() {
           <small>{ids.length} / 5 selected</small>
         </div>
         <div className="builder-packs">
-          {[...winterPacks, ...packs.filter((p) => !p.printed).slice(0, 4)].map(
-            (p) => (
-              <button
-                className={ids.includes(p.id) ? 'chosen' : ''}
-                key={p.id}
-                onClick={() => {
-                  if (!ids.includes(p.id) && ids.length >= 5)
-                    return notify('Choose up to five packs per battle')
-                  setIds(
-                    ids.includes(p.id)
-                      ? ids.filter((id) => id !== p.id)
-                      : [...ids, p.id],
-                  )
-                }}
-                aria-pressed={ids.includes(p.id)}
-              >
-                <PackArt pack={p} />
-                {ids.includes(p.id) && (
-                  <span className="chosen-check">
-                    <Check size={13} />
-                  </span>
-                )}
-                <strong>{money(p.price)}</strong>
-              </button>
-            ),
-          )}
+          {pool.map((p) => (
+            <button
+              className={ids.includes(p.id) ? 'chosen' : ''}
+              key={p.id}
+              onClick={() => {
+                if (!ids.includes(p.id) && ids.length >= 5)
+                  return notify('Choose up to five packs per battle')
+                setIds(
+                  ids.includes(p.id)
+                    ? ids.filter((id) => id !== p.id)
+                    : [...ids, p.id],
+                )
+              }}
+              aria-pressed={ids.includes(p.id)}
+            >
+              <PackArt pack={p} />
+              {ids.includes(p.id) && (
+                <span className="chosen-check">
+                  <Check size={13} />
+                </span>
+              )}
+              <strong>{money(p.price)}</strong>
+            </button>
+          ))}
         </div>
       </section>
       <div className="builder-settings">
@@ -253,10 +278,11 @@ export function BattleCreate() {
             <span className="step-number">03</span>Battle mode
           </h3>
           <div className="segmented">
-            {['Classic', 'Jackpot', 'Share'].map((m) => (
+            {BATTLE_MODES.map((m) => (
               <button
                 key={m}
                 onClick={() => setMode(m)}
+                aria-pressed={mode === m}
                 className={mode === m ? 'selected' : ''}
               >
                 {m}
@@ -267,8 +293,17 @@ export function BattleCreate() {
       </div>
       <div className="builder-summary panel">
         <div>
-          <small>Total pack value per player</small>
+          <small>
+            {mode === 'Jackpot'
+              ? 'Pot per round (all seats combined)'
+              : mode === 'Share'
+                ? 'Shared pot, split between every seat'
+                : 'Total prize pool (winner takes it)'}
+          </small>
           <strong>{money(total)}</strong>
+          <small className="builder-entry">
+            Entry per player · {money(entry)}
+          </small>
         </div>
         <button className="btn blue" disabled={!ids.length} onClick={create}>
           <Swords size={16} />
@@ -316,17 +351,21 @@ export function Deals() {
     .sort((a, b) =>
       sort === 'Price high to low' ? b.value - a.value : a.value - b.value,
     )
-  const shownPage = Math.min(page, Math.max(0, Math.ceil(list.length / 10) - 1))
+  const perPage = 10
+  const pages = Math.max(1, Math.ceil(list.length / perPage))
+  const shownPage = Math.min(page, pages - 1)
   const setChance = (n: number, p = product) => {
     if (spinning) return
-    setPercent(n)
-    setPrice(p ? ((p.value * n) / 100).toFixed(2) : '')
+    const clamped = Math.max(0, Math.min(90, n))
+    setPercent(clamped)
+    setPrice(clamped && p ? dealPrice(p, clamped).toFixed(2) : '')
     setResult('')
   }
   const choose = (p: Product) => {
     if (spinning) return
     setProduct(p)
     setChance(10, p)
+    setResult('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const roll = () => {
@@ -334,15 +373,17 @@ export function Deals() {
     setSpinning(true)
     setResult('')
     timer.current = setTimeout(() => {
-      const hit = random() * 100 < percent
-      const text = hit ? 'Match found' : 'No match'
-      setResult(`${text} · demo result`)
+      const hit = dealRoll(percent)
+      setResult(
+        `${hit ? 'Match found' : 'No match'} · ${money(dealPrice(product, percent))} demo stake · x${dealMultiplier(percent).toFixed(2)}`,
+      )
       log(
         'Deal',
         `${product.name} · ${percent.toFixed(1)}% chance`,
-        money(Number(price)),
+        money(dealPrice(product, percent)),
         hit ? 'Demo match' : 'No match',
       )
+      notify(hit ? 'Demo match! No funds moved.' : 'No match — try again for free')
       setSpinning(false)
       playChime()
     }, 1100)
@@ -353,6 +394,7 @@ export function Deals() {
     setPrice('')
     setResult('')
   }
+  const multiplier = dealMultiplier(percent)
   return (
     <Workspace rail={false} className="deals-page">
       <h1 className="sr-only">Product Deals</h1>
@@ -371,12 +413,11 @@ export function Deals() {
               placeholder="0.00"
               value={price}
               onChange={(e) => {
-                const n = Math.max(
-                  0,
-                  Math.min(Number(e.target.value), (product?.value || 0) * 0.9),
-                )
-                setPrice(e.target.value === '' ? '' : String(n))
-                setPercent(product ? (n / product.value) * 100 : 0)
+                const raw = e.target.value
+                const maxPrice = product ? dealPrice(product, 90) : 0
+                const n = Math.max(0, Math.min(Number(raw), maxPrice))
+                setPrice(raw === '' ? '' : String(Math.round(n * 100) / 100))
+                setPercent(product ? Math.min(90, (n / product.value) * 100) : 0)
                 setResult('')
               }}
             />
@@ -407,6 +448,7 @@ export function Deals() {
               <button
                 disabled={!product || spinning}
                 key={s}
+                aria-pressed={Math.abs(percent - [1, 10, 25, 50, 90][i]) < 0.05}
                 onClick={() => setChance([1, 10, 25, 50, 90][i])}
               >
                 {s}
@@ -478,9 +520,7 @@ export function Deals() {
             </h3>
             <div className="row justify-between">
               <b>{money(product?.value || 0)}</b>
-              <b className="gold">
-                x{percent ? (100 / percent).toFixed(2) : '0.00'}
-              </b>
+              <b className="gold">x{multiplier ? multiplier.toFixed(2) : '0.00'}</b>
             </div>
           </div>
         </section>
@@ -545,8 +585,8 @@ export function Deals() {
         </div>
         <div className="pagination">
           <span>
-            Showing {list.length ? shownPage * 10 + 1 : 0} –{' '}
-            {Math.min((shownPage + 1) * 10, list.length)} of {list.length}
+            Showing {list.length ? shownPage * perPage + 1 : 0} –{' '}
+            {Math.min((shownPage + 1) * perPage, list.length)} of {list.length}
           </span>
           <div>
             <button
@@ -559,7 +599,7 @@ export function Deals() {
             </button>
             <button
               className="btn subtle small"
-              disabled={(shownPage + 1) * 10 >= list.length}
+              disabled={shownPage + 1 >= pages}
               onClick={() => setPage(shownPage + 1)}
             >
               Next
@@ -568,7 +608,7 @@ export function Deals() {
           </div>
         </div>
         <div className="product-grid">
-          {list.slice(shownPage * 10, shownPage * 10 + 10).map((p) => (
+          {list.slice(shownPage * perPage, shownPage * perPage + perPage).map((p) => (
             <div
               className={`product-tile panel ${product?.id === p.id ? 'chosen-product' : ''}`}
               key={p.id}
@@ -588,6 +628,9 @@ export function Deals() {
                 <img src={p.image} alt="" />
                 <span className="truncate">{p.name}</span>
                 <strong>{money(p.value)}</strong>
+                <small className="product-price-at">
+                  at 10% · {money(dealPrice(p, 10))}
+                </small>
               </button>
             </div>
           ))}
@@ -603,6 +646,7 @@ export function Deals() {
                   setQuery('')
                   setMin('0')
                   setMax('400000')
+                  setPage(0)
                   notify('Product filters reset')
                 }}
               >
@@ -620,52 +664,57 @@ export function Deals() {
   )
 }
 export function Draw() {
-  const { open, log } = useVault()
-  const [difficulty, setDifficulty] = useState('Medium')
+  const { open, log, notify } = useVault()
+  const [difficulty, setDifficulty] = useState<Difficulty>('Medium')
   const [amount, setAmount] = useState('5')
-  const [target, setTarget] = useState(3)
+  const [target, setTarget] = useState(1)
   const [state, setState] = useState<'idle' | 'playing' | 'bust' | 'saved'>(
     'idle',
   )
   const [revealed, setRevealed] = useState<number[]>([])
   const [bombs, setBombs] = useState<number[]>([])
-  const hazard = { Easy: 1, Medium: 2, Hard: 3 }[difficulty] || 2
-  const multiplier = Number(
-    Math.pow(
-      1.12 + hazard * 0.09 + target * 0.025,
-      revealed.filter((i) => !bombs.includes(i)).length,
-    ).toFixed(2),
+  const [last, setLast] = useState<{ payout: number; multiplier: number } | null>(
+    null,
   )
+  const safeReveals = revealed.filter((i) => !bombs.includes(i)).length
+  const multiplier = drawMultiplier(difficulty, safeReveals, target)
+  const value = Number(amount) || 0
   const active = state === 'playing'
+  const validAmount = value >= DRAW_MIN && value <= DRAW_MAX
   const start = () => {
-    const set = new Set<number>()
-    while (set.size < hazard) set.add(Math.floor(random() * 9))
-    setBombs([...set])
+    if (!validAmount) {
+      notify(`Enter an amount between ${money(DRAW_MIN)} and ${money(DRAW_MAX)}`)
+      return
+    }
+    setBombs(drawBombs(difficulty))
     setRevealed([])
+    setLast(null)
     setState('playing')
   }
-  const end = (m = multiplier) => {
+  const cashout = () => {
+    const payout = drawPayout(value, multiplier)
+    setLast({ payout, multiplier })
     setState('saved')
-    log(
-      'Draw',
-      `${difficulty} · completed round`,
-      `×${m.toFixed(2)}`,
-      'Demo result',
-    )
+    log('Draw', `${difficulty} · ${safeReveals} gems revealed`, money(payout), 'Demo cashout')
+    notify(`Demo cashout · ${money(payout)} (no funds moved)`)
     playChime()
   }
   const draw = (i: number) => {
     if (!active || revealed.includes(i)) return
-    setRevealed([...revealed, i])
+    const next = [...revealed, i]
+    setRevealed(next)
     if (bombs.includes(i)) {
       setState('bust')
+      setLast({ payout: 0, multiplier: 0 })
       log('Draw', `${difficulty} · hazard revealed`, '×0.00', 'Round ended')
-    } else {
-      playChime()
-      if (revealed.length + 1 === 9 - hazard)
-        end(
-          Math.pow(1.12 + hazard * 0.09 + target * 0.025, revealed.length + 1),
-        )
+      return
+    }
+    playChime()
+    if (next.length === SAFE_TILES(difficulty)) {
+      const each = drawPayout(value, drawMultiplier(difficulty, next.length, target))
+      setLast({ payout: each, multiplier: drawMultiplier(difficulty, next.length, target) })
+      setState('saved')
+      log('Draw', `${difficulty} · board cleared`, money(each), 'Demo cashout')
     }
   }
   return (
@@ -677,12 +726,13 @@ export function Draw() {
       </div>
       <section className="draw-panel panel">
         <div className="draw-multipliers">
-          {[1, 1.5, 2, 3, 5, 10].map((n) => (
+          {DRAW_MULTIPLIERS.map((n) => (
             <button
               key={n}
               disabled={active}
               className={n === target ? 'selected' : ''}
               onClick={() => setTarget(n)}
+              aria-pressed={n === target}
             >
               ×{n}
             </button>
@@ -723,17 +773,19 @@ export function Draw() {
             ) : state === 'bust' ? (
               <>
                 <Bomb size={14} />
-                Hazard revealed. Try another demo round.
+                Hazard revealed · you lost this demo round
               </>
             ) : state === 'saved' ? (
               <>
                 <Check size={14} />
-                Round saved · ×{multiplier.toFixed(2)} demo score
+                Cashed out · {money(last?.payout || 0)} demo value at ×
+                {last?.multiplier.toFixed(2)}
               </>
             ) : (
               <>
                 <Gem size={14} />
-                Pick a tile · current score ×{multiplier.toFixed(2)}
+                Pick a tile · {9 - bombs.length} safe · x{multiplier.toFixed(2)} ={' '}
+                {money(drawPayout(value, multiplier))}
               </>
             )}
           </div>
@@ -745,11 +797,12 @@ export function Draw() {
                 <input
                   value={amount}
                   type="number"
-                  min="1"
-                  max="10000"
+                  min={DRAW_MIN}
+                  max={DRAW_MAX}
                   disabled={active}
                   onChange={(e) => setAmount(e.target.value)}
                   aria-label="Demo amount"
+                  aria-invalid={!validAmount}
                 />
               </div>
             </label>
@@ -759,23 +812,32 @@ export function Draw() {
                 label="Draw difficulty"
                 options={active ? [difficulty] : ['Easy', 'Medium', 'Hard']}
                 value={difficulty}
-                onChange={setDifficulty}
+                onChange={(v) => setDifficulty(v as Difficulty)}
               />
             </label>
+          </div>
+          <div className={`draw-readout ${validAmount ? '' : 'invalid'}`}>
+            <span>
+              {HAZARDS[difficulty]} hazard{HAZARDS[difficulty] > 1 ? 's' : ''} ·{' '}
+              {SAFE_TILES(difficulty)} gems
+            </span>
+            <span>
+              Cashout now <b>{money(drawPayout(value, multiplier))}</b>
+            </span>
           </div>
           {active ? (
             <button
               className="btn mint full"
               disabled={!revealed.length}
-              onClick={() => end()}
+              onClick={cashout}
             >
               <Flag size={16} />
-              Finish round · {money(Number(amount) * multiplier)} demo value
+              Cash out · {money(drawPayout(value, multiplier))} demo value
             </button>
           ) : (
             <button
               className="btn blue full"
-              disabled={Number(amount) < 1 || Number(amount) > 10000 || !amount}
+              disabled={!validAmount}
               onClick={start}
             >
               <Play size={15} />
@@ -788,7 +850,7 @@ export function Draw() {
                 open({
                   type: 'info',
                   title: 'How to play Vault Draw',
-                  text: 'Choose a demo amount, a score multiplier, and a difficulty. Easy hides 1 hazard, Medium hides 2, and Hard hides 3 among nine tiles. Reveal safe gems to grow your score. Finish the round before revealing a hazard. All values are illustrative; your score cannot be withdrawn.',
+                  text: `Choose a demo amount between ${money(DRAW_MIN)} and ${money(DRAW_MAX)}, a payout multiplier, and a difficulty. Easy hides 1 hazard, Medium hides 2, and Hard hides 3 among nine tiles. Every safe reveal increases your score; cash out to lock it in. Revealing a hazard ends the round. All values are illustrative and your score cannot be withdrawn.`,
                 })
               }
             >

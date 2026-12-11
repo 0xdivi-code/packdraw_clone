@@ -1786,3 +1786,172 @@
 .theme-swatch.graphite i:nth-child(3) {
   background: #7ea1bf;
 }
+
+/* ---------------------------------------------------------------- polish */
+.pack-tile-wrap {
+  position: relative;
+  min-width: 0;
+}
+.pack-favourite {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: #11151ad9;
+  color: #d5dce6;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.pack-tile-wrap:hover .pack-favourite,
+.pack-favourite:focus-visible,
+.pack-favourite.on {
+  opacity: 1;
+}
+.pack-favourite.on,
+.pack-favourite:hover {
+  color: #e9c568;
+  background: #211d13e6;
+}
+.pack-skeleton {
+  display: block;
+  aspect-ratio: 2/3;
+  border-radius: 7px;
+  background: linear-gradient(100deg, #1c2025 30%, #262b32 50%, #1c2025 70%);
+  background-size: 240% 100%;
+  animation: pack-shimmer 1.1s linear infinite;
+}
+@keyframes pack-shimmer {
+  to {
+    background-position: -140% 0;
+  }
+}
+.load-more {
+  margin-top: 26px;
+}
+.load-more .muted {
+  margin-left: auto;
+  font-size: 11px;
+}
+.builder-entry {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.joined-tag {
+  margin-left: 2px;
+}
+.product-price-at {
+  font-size: 10px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+.advent-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+.advent-summary .text-link {
+  font-size: 12px;
+}
+.draw-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.draw-readout b {
+  color: #e8edf4;
+}
+.draw-readout.invalid {
+  color: #f9a195;
+}
+.detail-tabs {
+  margin: 16px 0 4px;
+  width: 100%;
+}
+.detail-tabs > button {
+  flex: 1;
+}
+.qty-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qty-row > small {
+  margin-left: auto;
+  font-size: 12px;
+  color: #e8edf4;
+}
+.qty-row .mini-stepper {
+  padding: 2px;
+}
+.qty-row .mini-stepper button {
+  width: 24px;
+  height: 24px;
+}
+.battle-cost-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11px;
+  color: var(--muted);
+}
+.favourite-toggle.on {
+  color: #e9c568;
+}
+.reveal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 4px;
+}
+.avatar-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 11px;
+}
+.avatar-options > button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.avatar-options > button:hover {
+  border-color: #5c6a7a;
+}
+.avatar-options > button.selected {
+  border-color: var(--blue);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-skeleton {
+    animation: none;
+  }
+}

@@ -56,6 +56,7 @@ function Header() {
   const [menu, setMenu] = useState(false)
   const [mobile, setMobile] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+
   const inside = signedIn || loc.pathname !== '/'
   const count = Object.values(cart).reduce((a, b) => a + b, 0)
   useEffect(() => {
@@ -257,6 +258,12 @@ export function Shell() {
         mode: q.get('step') || undefined,
         id: q.get('currency') || undefined,
       })
+    else if (m === 'pack' && q.get('id'))
+      open({ type: 'pack', id: q.get('id') || undefined })
+    else if (m === 'product' && q.get('id'))
+      open({ type: 'product', id: q.get('id') || undefined })
+    else if (m === 'battle' && q.get('id'))
+      open({ type: 'battle', id: q.get('id') || undefined })
   }, [search, open])
   useEffect(() => {
     if (!toastKey || !toast) return

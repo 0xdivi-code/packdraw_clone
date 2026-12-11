@@ -24,9 +24,9 @@ import {
   Empty,
   Workspace,
 } from '../components/UI'
-const accountId = 'lv_demo_a7f2b091ce84'
 function Profile() {
-  const { username, avatar, nextAvatar, profile, notify, open } = useVault()
+  const { username, avatar, nextAvatar, setAvatar, profile, notify, open } =
+    useVault()
   const [name, setName] = useState(username)
   const [error, setError] = useState('')
   const save = (e: React.FormEvent) => {
@@ -61,6 +61,20 @@ function Profile() {
               <RefreshCw size={13} />
               Generate Avatar
             </button>
+            <div className="avatar-options" role="radiogroup" aria-label="Choose an avatar">
+              {Array.from({ length: 8 }, (_, i) => (
+                <button
+                  key={i}
+                  role="radio"
+                  aria-checked={avatar === i}
+                  aria-label={`Avatar ${i + 1}`}
+                  className={avatar === i ? 'selected' : ''}
+                  onClick={() => setAvatar(i)}
+                >
+                  <Avatar index={i} size={30} />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <form onSubmit={save}>
@@ -124,6 +138,7 @@ function Profile() {
 }
 function History({ name }: { name: string }) {
   const { history, trophies, open } = useVault()
+  const [page, setPage] = useState(0)
   const kind = name.replace(' History', '')
   const rows = history.filter((h) => h.kind === kind)
   const examples: Record<string, string[][]> = {
@@ -222,6 +237,10 @@ function History({ name }: { name: string }) {
             ]),
             ...(examples[kind] || []),
           ]
+  const perPage = 8
+  const pages = Math.max(1, Math.ceil(sample.length / perPage))
+  const shownPage = Math.min(page, pages - 1)
+  const visible = sample.slice(shownPage * perPage, shownPage * perPage + perPage)
   return (
     <>
       {name === 'Withdrawals' && (
@@ -264,7 +283,7 @@ function History({ name }: { name: string }) {
                 </tr>
               </thead>
               <tbody>
-                {sample.map((r, i) => (
+                {visible.map((r, i) => (
                   <tr key={i}>
                     {r.map((c, j) => (
                       <td key={j}>
@@ -290,6 +309,31 @@ function History({ name }: { name: string }) {
                   : 'Your local demo activity will appear here.'
             }
           />
+        )}
+        {pages > 1 && (
+          <div className="pagination">
+            <span>
+              Showing {shownPage * perPage + 1} –{' '}
+              {Math.min((shownPage + 1) * perPage, sample.length)} of{' '}
+              {sample.length}
+            </span>
+            <div>
+              <button
+                className="btn subtle small"
+                disabled={shownPage === 0}
+                onClick={() => setPage(shownPage - 1)}
+              >
+                Previous
+              </button>
+              <button
+                className="btn subtle small"
+                disabled={shownPage + 1 >= pages}
+                onClick={() => setPage(shownPage + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}{' '}
         {name === 'Deposits' && (
           <button
@@ -519,6 +563,7 @@ function OtherSettings({ name }: { name: string }) {
   )
 }
 export function Account() {
+  const { accountId } = useVault()
   const { section = 'profile' } = useParams()
   const name = [...accountSections, ...settingsSections].find(
     (s) => slug(s) === section,

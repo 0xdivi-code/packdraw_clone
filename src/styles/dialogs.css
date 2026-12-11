@@ -948,3 +948,12 @@
 .activity-list svg {
   color: var(--dim);
 }
+
+/* cart checkout row keeps the approved layout: actions wrap on narrow modals */
+.cart-body .dialog-actions {
+  flex-wrap: wrap;
+}
+.cart-body .dialog-actions .demo-note {
+  flex: 1 0 100%;
+  order: 3;
+}

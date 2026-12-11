@@ -2871,3 +2871,25 @@
     transition: none !important;
   }
 }
+
+/* ---------------------------------------------------------- catalog extras
+   Favourites sits beside Create Pack on wide screens; on narrow screens the
+   search field keeps the full row and both actions share the next one. */
+@media (max-width: 760px) {
+  .catalog-top {
+    flex-wrap: wrap;
+  }
+  .catalog-top .search-box {
+    flex: 1 0 100%;
+  }
+  .catalog-top .btn {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    padding: 9px 8px;
+    font-size: 11.5px;
+  }
+  .pack-skeleton {
+    border-radius: 6px;
+  }
+}

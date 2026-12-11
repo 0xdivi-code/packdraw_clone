@@ -226,15 +226,34 @@ export function PackArt({
 }
 export function PackTile({ pack }: { pack: Pack }) {
   const open = useVault((s) => s.open)
+  const favourites = useVault((s) => s.favorites)
+  const toggle = useVault((s) => s.toggleFavorite)
+  const notify = useVault((s) => s.notify)
+  const saved = favourites.includes(pack.id)
   return (
-    <button
-      onClick={() => open({ type: 'pack', id: pack.id })}
-      className="pack-tile"
-      aria-label={`View ${pack.name}, ${money(pack.price)}`}
-    >
-      <PackArt pack={pack} />
-      <span className="pack-price">{money(pack.price)}</span>
-    </button>
+    <div className="pack-tile-wrap">
+      <button
+        onClick={() => open({ type: 'pack', id: pack.id })}
+        className="pack-tile"
+        aria-label={`View ${pack.name}, ${money(pack.price)}`}
+      >
+        <PackArt pack={pack} />
+        <span className="pack-price">{money(pack.price)}</span>
+      </button>
+      <button
+        className={`pack-favourite ${saved ? 'on' : ''}`}
+        aria-label={
+          saved ? `Remove ${pack.name} from favourites` : `Save ${pack.name} to favourites`
+        }
+        aria-pressed={saved}
+        onClick={() => {
+          toggle(pack.id)
+          notify(saved ? 'Removed from favourites' : 'Saved to favourites')
+        }}
+      >
+        <Star size={13} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+    </div>
   )
 }
 export function FeedCard({

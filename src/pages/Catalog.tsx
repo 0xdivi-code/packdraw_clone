@@ -1,14 +1,17 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   ArrowUpRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Flag,
   Flame,
   Gift,
+  Heart,
   Layers2,
   LockKeyhole,
   Plus,
@@ -23,18 +26,31 @@ import {
   X,
 } from 'lucide-react'
 import {
-  ADVENT_DAY,
   art,
   handles,
   money,
   packs,
   winterPacks,
   products,
+  adventDay,
+  adventGift,
+  adventState,
 } from '../lib/data'
+import {
+  REWARD_XP,
+  formatDuration,
+  levelOf,
+  levelPackUnlocked,
+  rewardReadyAt,
+  rewardStatus,
+  until,
+  nextAt,
+  endOfWeek,
+  startOfNextMonth,
+} from '../lib/gameLogic'
 import { useVault } from '../lib/store'
 import {
   Avatar,
-  Countdown,
   DemoLabel,
   DemoNote,
   Empty,
@@ -183,18 +199,28 @@ export function SearchBox({
   )
 }
 export function Packs() {
-  const { customPacks, open } = useVault()
+  const { customPacks, open, favorites } = useVault()
   const [query, setQuery] = useState('')
   const [type, setType] = useState('Official')
   const [sort, setSort] = useState('Price high to low')
   const [vol, setVol] = useState('Volatility')
   const [range, setRange] = useState('Price range')
+  const [onlyFavourites, setOnlyFavourites] = useState(false)
+  const [limit, setLimit] = useState(15)
+  const [loading, setLoading] = useState(true)
+  // Simulated catalog fetch so the loading state is real, not decorative.
+  useEffect(() => {
+    const id = window.setTimeout(() => setLoading(false), 320)
+    return () => clearTimeout(id)
+  }, [])
   const reset = () => {
     setQuery('')
     setType('Official')
     setSort('Price high to low')
     setVol('Volatility')
     setRange('Price range')
+    setOnlyFavourites(false)
+    setLimit(15)
   }
   const found = useMemo(
     () =>
@@ -202,6 +228,7 @@ export function Packs() {
         .filter(
           (p) =>
             p.name.toLowerCase().includes(query.toLowerCase()) &&
+            (!onlyFavourites || favorites.includes(p.id)) &&
             (type === 'All packs' ||
               (type === 'Community'
                 ? p.community
@@ -223,17 +250,29 @@ export function Packs() {
               ? b.price - a.price
               : a.price - b.price,
         ),
-    [query, type, sort, vol, range, customPacks],
+    [query, type, sort, vol, range, customPacks, onlyFavourites, favorites],
   )
+  const shown = found.slice(0, limit)
   return (
     <Workspace>
       <div className="catalog-top">
         <SearchBox
           value={query}
-          onChange={setQuery}
+          onChange={(v) => {
+            setQuery(v)
+            setLimit(15)
+          }}
           placeholder="Search packs"
           reset={reset}
         />
+        <button
+          className={`btn ${onlyFavourites ? 'blue' : 'subtle'}`}
+          aria-pressed={onlyFavourites}
+          onClick={() => setOnlyFavourites(!onlyFavourites)}
+        >
+          <Heart size={15} fill={onlyFavourites ? 'currentColor' : 'none'} />
+          Favourites{favorites.length ? ` · ${favorites.length}` : ''}
+        </button>
         <button
           className="btn blue"
           onClick={() => open({ type: 'create-pack' })}
@@ -278,16 +317,39 @@ export function Packs() {
         />
       </div>
       <h1 className="sr-only">Pack catalog</h1>
-      {found.length ? (
-        <div className="pack-grid catalog-grid">
-          {found.map((p) => (
-            <PackTile key={p.id} pack={p} />
+      {loading ? (
+        <div className="pack-grid catalog-grid" aria-busy="true" aria-label="Loading packs">
+          {Array.from({ length: 10 }, (_, i) => (
+            <span key={i} className="pack-skeleton" />
           ))}
         </div>
+      ) : shown.length ? (
+        <>
+          <div className="pack-grid catalog-grid">
+            {shown.map((p) => (
+              <PackTile key={p.id} pack={p} />
+            ))}
+          </div>
+          {found.length > shown.length && (
+            <button
+              className="btn subtle full load-more"
+              onClick={() => setLimit(limit + 15)}
+            >
+              Load more packs
+              <span className="muted">
+                {shown.length} of {found.length}
+              </span>
+            </button>
+          )}
+        </>
       ) : (
         <Empty
-          title="No packs found"
-          text="Try a different search or clear your filters."
+          title={onlyFavourites ? 'No favourites yet' : 'No packs found'}
+          text={
+            onlyFavourites
+              ? 'Hover a pack and tap the heart to keep it here.'
+              : 'Try a different search or clear your filters.'
+          }
           action={
             <button className="btn subtle" onClick={reset}>
               <RotateCcw size={15} />
@@ -297,33 +359,59 @@ export function Packs() {
         />
       )}
       <div className="catalog-count">
-        {found.length} packs in this collection <DemoLabel />
+        {shown.length} of {found.length} packs in this collection <DemoLabel />
       </div>
     </Workspace>
   )
 }
 export function Rewards() {
-  const { username, avatar, xp, open } = useVault()
-  const level = Math.floor(xp / 100)
+  const { username, avatar, xp, open, rewardClaims, claimReward, notify } =
+    useVault()
+  const level = levelOf(xp)
+  const [, setTick] = useState(0)
+  // Re-render once a second so reward availability stays accurate.
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
   return (
     <Workspace>
       <h1 className="sr-only">Rewards</h1>
       <div className="rewards-top">
-        {['Daily', 'Weekly', 'Monthly'].map((v, i) => (
-          <div className="reward-box panel" key={v}>
-            <div className={`reward-coin coin-${i}`}>
-              <Coins size={34 + i * 3} strokeWidth={1.4} />
+        {(['Daily', 'Weekly', 'Monthly'] as const).map((v, i) => {
+          const status = rewardStatus(rewardClaims[v], v)
+          const left = rewardReadyAt(rewardClaims[v], v)
+          return (
+            <div className="reward-box panel" key={v}>
+              <div className={`reward-coin coin-${i}`}>
+                <Coins size={34 + i * 3} strokeWidth={1.4} />
+              </div>
+              <h3>{v} Rewards</h3>
+              <p>
+                Claim your bonus for playing in the last{' '}
+                {['day', '7 days', '30 days'][i]}.
+              </p>
+              {status === 'Claim now' ? (
+                <button
+                  className="btn blue"
+                  onClick={() => {
+                    claimReward(v)
+                    notify(`${v} reward claimed · +${REWARD_XP[v]} XP`)
+                  }}
+                >
+                  <Gift size={14} />
+                  Claim now
+                </button>
+              ) : (
+                <button className="btn subtle" disabled>
+                  {status === 'Ready soon'
+                    ? `Ready in ${formatDuration(left)}`
+                    : `Claimed · ${formatDuration(left)}`}
+                </button>
+              )}
             </div>
-            <h3>{v} Rewards</h3>
-            <p>
-              Claim your bonus for playing in the last{' '}
-              {['day', '7 days', '30 days'][i]}.
-            </p>
-            <button className="btn subtle" disabled>
-              Nothing to Claim
-            </button>
-          </div>
-        ))}
+          )
+        })}
       </div>
       <div className="level-progress">
         <div className="row gap-3">
@@ -344,29 +432,51 @@ export function Rewards() {
       </div>
       <SectionTitle title="Free Packs" icon={<Layers2 size={18} />} />
       <div className="pack-grid">
-        {[2, 10, 20, 30, 40, 50, 60, 75, 90, 100].map((n) => (
-          <button
-            key={n}
-            className="pack-tile"
-            aria-label={`Free Level ${n}`}
-            onClick={() => open({ type: 'level', id: String(n) })}
-          >
-            <LevelArt level={n} />
-            <span className="pack-price">
-              {level < n ? <LockKeyhole size={14} /> : <Gift size={14} />}Free
-              Level {n}
-            </span>
-          </button>
-        ))}
+        {[2, 10, 20, 30, 40, 50, 60, 75, 90, 100].map((n) => {
+          const locked = !levelPackUnlocked(n, xp)
+          return (
+            <button
+              key={n}
+              className="pack-tile"
+              aria-label={`${locked ? 'Locked' : 'Unlocked'} free pack at level ${n}`}
+              onClick={() => open({ type: 'level', id: String(n) })}
+            >
+              <LevelArt level={n} />
+              <span className="pack-price">
+                {locked ? <LockKeyhole size={14} /> : <Gift size={14} />}
+                {locked ? 'Locked · ' : 'Unlocked · '}Level {n}
+              </span>
+            </button>
+          )
+        })}
       </div>
     </Workspace>
   )
 }
 export function Events() {
   const [tab, setTab] = useState('Raffle')
-  const { username, avatar, open, history } = useVault()
+  const [page, setPage] = useState(0)
+  const [, setTick] = useState(0)
+  const { username, avatar, open, history, trophies, notify } = useVault()
   const raffle = tab === 'Raffle'
   const monthly = tab === 'Monthly Race'
+  const perPage = 10
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+  // Deadlines are real clock targets, so countdowns survive refresh.
+  const deadline = raffle
+    ? nextAt(20)
+    : monthly
+      ? startOfNextMonth()
+      : endOfWeek()
+  const ms = until(deadline)
+  const openings = history.filter((h) => h.kind === 'Pack').length
+  const tickets = openings + (raffle ? trophies.length : 0)
+  const rows = Array.from({ length: raffle ? 20 : 8 }, (_, i) => i + 1)
+  const pages = Math.ceil(rows.length / perPage)
+  const visible = rows.slice(page * perPage, page * perPage + perPage)
   return (
     <Workspace>
       <h1 className="sr-only">Events and leaderboards</h1>
@@ -375,7 +485,10 @@ export function Events() {
           <button
             key={t}
             className={tab === t ? 'selected' : ''}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t)
+              setPage(0)
+            }}
           >
             {t === 'Raffle' ? <Ticket size={16} /> : <Flag size={16} />} {t}
           </button>
@@ -393,10 +506,7 @@ export function Events() {
             </h2>
             <div className="countdown-box">
               {raffle ? 'Raffle draws in' : 'Race ends in'}{' '}
-              <Countdown
-                key={tab}
-                seconds={monthly ? 679702 : raffle ? 33539 : 149381}
-              />
+              <span className="numeric">{formatDuration(ms)}</span>
             </div>
           </div>
         </div>
@@ -406,8 +516,7 @@ export function Events() {
             <strong className="truncate">{username}</strong>
           </span>
           <span className="muted">
-            {raffle ? 'Tickets' : 'Demo opens'}{' '}
-            <b>{history.filter((h) => h.kind === 'Pack').length}</b>
+            {raffle ? 'Tickets' : 'Demo opens'} <b>{tickets}</b>
           </span>
           <button
             className="btn subtle"
@@ -422,9 +531,25 @@ export function Events() {
           <h3>About the {raffle ? 'Daily Raffle' : tab}</h3>
           <p>
             {raffle
-              ? 'Every demo pack opening adds a ticket to your collection. Explore the daily draw and its twenty featured winners. This is a preview event; prizes have no cash value.'
-              : `Explore the most active collectors in this ${monthly ? 'monthly' : 'weekly'} demo race. Rankings are illustrative, and no real rewards are distributed.`}
+              ? `Every demo pack opening adds a ticket to your collection. Today you hold ${tickets} tickets in the draw, and a new winner is picked at 20:00 local time. This is a preview event; prizes have no cash value.`
+              : `Explore the most active collectors in this ${monthly ? 'monthly' : 'weekly'} demo race. The leaderboard closes ${monthly ? 'at the start of next month' : 'on Sunday night'} and rankings are illustrative — no real rewards are distributed.`}
           </p>
+          {raffle ? (
+            <button
+              className="text-link"
+              onClick={() =>
+                notify(
+                  'Earn tickets automatically by opening any demo pack.',
+                )
+              }
+            >
+              How to earn tickets <ArrowUpRight size={14} />
+            </button>
+          ) : (
+            <Link className="text-link" to="/packs">
+              Climb the ranking <ArrowUpRight size={14} />
+            </Link>
+          )}
         </div>
         <div className="event-illustrations">
           <div>
@@ -455,36 +580,70 @@ export function Events() {
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: raffle ? 20 : 8 }, (_, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td>
-                  <span className="row gap-2">
-                    <Avatar index={i + 1} size={24} />
-                    <b>
-                      {i < 8
-                        ? handles[(i + (monthly ? 2 : 0)) % 8]
-                        : `collector_${104 + i}`}
-                    </b>
-                  </span>
-                </td>
-                <td>
-                  {(monthly ? 15320 : raffle ? 1191 : 4820) -
-                    i * (raffle ? 53 : 287)}
-                </td>
-                <td className="green">
-                  {money(
-                    (raffle
-                      ? [1000, 500, 250, 120, 120, 60, 60, 30]
-                      : [2500, 1500, 1000, 500, 250, 150, 100, 50])[i] ||
-                      (i < 14 ? 15 : 10),
-                  )}
-                </td>
-              </tr>
-            ))}
+            {visible.map((n) => {
+              const i = n - 1
+              const you = i === 0
+              return (
+                <tr key={n}>
+                  <td>{n}</td>
+                  <td>
+                    <span className="row gap-2">
+                      <Avatar index={you ? avatar : i + 1} size={24} />
+                      <b>
+                        {you
+                          ? username
+                          : i < 8
+                            ? handles[(i + (monthly ? 2 : 0)) % 8]
+                            : `collector_${104 + i}`}
+                      </b>
+                    </span>
+                  </td>
+                  <td>
+                    {you
+                      ? tickets
+                      : (monthly ? 15320 : raffle ? 1191 : 4820) -
+                        i * (raffle ? 53 : 287)}
+                  </td>
+                  <td className="green">
+                    {money(
+                      (raffle
+                        ? [1000, 500, 250, 120, 120, 60, 60, 30]
+                        : [2500, 1500, 1000, 500, 250, 150, 100, 50])[i] ||
+                        (i < 14 ? 15 : 10),
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
+      {pages > 1 && (
+        <div className="pagination">
+          <span>
+            Showing {page * perPage + 1} –{' '}
+            {Math.min((page + 1) * perPage, rows.length)} of {rows.length}
+          </span>
+          <div>
+            <button
+              className="btn subtle small"
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              <ChevronLeft size={12} />
+              Previous
+            </button>
+            <button
+              className="btn subtle small"
+              disabled={page + 1 >= pages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+              <ChevronRight size={12} />
+            </button>
+          </div>
+        </div>
+      )}
       <DemoNote>
         Illustrative leaderboard. No entry fees or monetary prizes.
       </DemoNote>
@@ -492,8 +651,16 @@ export function Events() {
   )
 }
 export function Advent() {
-  const { open, claimedDays, prefs } = useVault()
-  const openToday = () => open({ type: 'gift', id: String(ADVENT_DAY) })
+  const { open, claimedDays, prefs, notify } = useVault()
+  const today = adventDay()
+  const openToday = () => {
+    if (today === 0) {
+      notify('The advent season opens on December 1, 2026')
+      return
+    }
+    open({ type: 'gift', id: String(today) })
+  }
+  const remaining = 25 - claimedDays.length
   return (
     <Workspace rail={false} className="advent-page">
       <WinterBanner large onGift={openToday} />
@@ -503,27 +670,23 @@ export function Advent() {
       </div>
       <div className="advent-grid">
         {Array.from({ length: 25 }, (_, i) => i + 1).map((day, i) => {
-          const state =
-            day < ADVENT_DAY
-              ? 'Missed'
-              : day > ADVENT_DAY
-                ? 'Locked'
-                : claimedDays.includes(day)
-                  ? 'Collected'
-                  : 'Open today'
+          const state = adventState(day, claimedDays, today)
+          const gift = adventGift(day)
+          const isToday = state === 'Open today' || (day === today && !claimedDays.includes(day))
           return (
             <button
-              className={`advent-pack ${day === ADVENT_DAY ? 'today' : ''} ${day < ADVENT_DAY ? 'past' : ''}`}
+              className={`advent-pack ${isToday ? 'today' : ''} ${day < today ? 'past' : ''}`}
               key={day}
               onClick={() => open({ type: 'gift', id: String(day) })}
-              aria-label={`December ${day}, ${state}`}
+              aria-label={`December ${day}, ${state}, ${gift.name}`}
             >
               <span className="advent-top-seal" />
               <span className="advent-status">
-                {state === 'Locked' && <LockKeyhole size={10} />} {state} · DEC{' '}
+                {state === 'Locked' && <LockKeyhole size={10} />}{' '}
+                {state === 'Collected' && <Check size={10} />} {state} · DEC{' '}
                 {day}
               </span>
-              <img src={art('snow-globe')} alt="" />
+              <img src={gift.image} alt="" />
               <b
                 style={
                   {
@@ -542,23 +705,35 @@ export function Advent() {
               <span className="advent-logo">
                 LOOTVAULT <span>ADVENT</span>
               </span>
-              {day === ADVENT_DAY && (
+              {isToday && (
                 <span className="open-day">
-                  {claimedDays.includes(day) ? (
-                    <Check size={13} />
-                  ) : (
-                    <Gift size={13} />
-                  )}{' '}
-                  {claimedDays.includes(day) ? 'Collected' : 'Reveal your gift'}
+                  <Gift size={13} /> Reveal your gift
+                </span>
+              )}
+              {state === 'Collected' && (
+                <span className="open-day">
+                  <Check size={13} /> Collected
                 </span>
               )}
             </button>
           )
         })}
       </div>
+      <div className="advent-summary">
+        <span>
+          {claimedDays.length} of 25 gifts collected
+          {remaining === 0 ? ' · calendar complete' : ''}
+        </span>
+        {today > 0 && (
+          <button className="text-link" onClick={openToday}>
+            Open December {today} <ArrowUpRight size={14} />
+          </button>
+        )}
+      </div>
       <DemoNote>
-        December 2026 advent preview. Only the December 11 gift is available in
-        this demo.
+        {today === 0
+          ? 'The December 2026 season begins on the 1st. Every door is locked until then.'
+          : `Date-aware preview: December ${today} is open. Earlier unopened days are missed and later days stay locked.`}
       </DemoNote>
       {prefs.snow && <div className="snow-dust" aria-hidden="true" />}
     </Workspace>

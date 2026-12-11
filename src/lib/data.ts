@@ -206,17 +206,42 @@ export type Battle = {
   id: string
   mode: string
   packIds: string[]
+  /** Seats that are currently taken (including you once you join). */
   players: number
+  /** Total seats in the room. */
+  maxPlayers?: number
   cost: number
   status: 'Live' | 'Open' | 'Finished'
   host: string
+  /** True when the room was created or joined on this device. */
+  local?: boolean
+  joined?: boolean
+  createdAt?: number
 }
+export const BATTLE_MODES = ['Classic', 'Jackpot', 'Share'] as const
+/** Entry cost for a room, derived from its packs and mode. */
+export function battleCost(
+  packIds: string[],
+  players: number,
+  mode: string,
+  pool: Pack[] = packs,
+) {
+  const total = packIds.reduce(
+    (v, id) => v + (pool.find((p) => p.id === id)?.price || 0),
+    0,
+  )
+  if (mode === 'Jackpot') return Math.round(total * players * 100) / 100
+  if (mode === 'Share') return Math.round(total * 100) / 100
+  return Math.round(total * 100) / 100
+}
+export const battleSeats = (b: Battle) => b.maxPlayers || Math.max(2, b.players)
 export const sampleBattles: Battle[] = [
   {
     id: '1024',
     mode: 'Jackpot',
     packIds: ['coal-or-cars', 'sleigh-ride', 'north-pole'],
-    players: 4,
+    players: 3,
+    maxPlayers: 4,
     cost: 1850,
     status: 'Live',
     host: 'goldrush',
@@ -225,7 +250,8 @@ export const sampleBattles: Battle[] = [
     id: '1023',
     mode: 'Share',
     packIds: ['gift-giving', 'stocking-stuffers', 'christmas-morning'],
-    players: 3,
+    players: 2,
+    maxPlayers: 3,
     cost: 56,
     status: 'Open',
     host: 'nova_r',
@@ -234,7 +260,8 @@ export const sampleBattles: Battle[] = [
     id: '1022',
     mode: 'Classic',
     packIds: ['oil-baron', 'pharaoh'],
-    players: 2,
+    players: 1,
+    maxPlayers: 2,
     cost: 41684.62,
     status: 'Live',
     host: 'orbit_99',
@@ -243,7 +270,8 @@ export const sampleBattles: Battle[] = [
     id: '1021',
     mode: 'Classic',
     packIds: ['sleigh-ride', 'christmas-morning'],
-    players: 2,
+    players: 1,
+    maxPlayers: 2,
     cost: 150,
     status: 'Open',
     host: 'vaultfox',
@@ -253,6 +281,7 @@ export const sampleBattles: Battle[] = [
     mode: 'Share',
     packIds: ['north-pole', 'gift-giving', 'stocking-stuffers'],
     players: 4,
+    maxPlayers: 4,
     cost: 756,
     status: 'Finished',
     host: 'cardkeeper',
@@ -283,4 +312,39 @@ export const accountSections = [
 export const settingsSections = ['Fairness', 'Security', 'Privacy', 'Theme']
 export const slug = (s: string) => s.toLowerCase().replaceAll(' ', '-')
 export const SEASON = 'December 2026'
-export const ADVENT_DAY = 11
+
+/**
+ * Advent availability is date-driven. The season covers December 2026; before
+ * it starts no door is open (0), after it ends the calendar is complete (25).
+ */
+export function adventDay(date = new Date()) {
+  const y = date.getFullYear()
+  const m = date.getMonth()
+  if (y < 2026 || (y === 2026 && m < 11)) return 0
+  if (y > 2026) return 25
+  return Math.min(25, date.getDate())
+}
+export const ADVENT_DAY = adventDay()
+
+/** A curated 25-door calendar: small finds early, grails at the end. */
+const adventGifts = [
+  'snow-globe', 'apple', 'watch-parts', 'gold-coin', 'earbuds',
+  'snow-globe', 'apple', 'watch-parts', 'gold-coin', 'earbuds',
+  'gold-coin', 'graded-card', 'sneaker', 'phone', 'apple',
+  'gold-coin', 'earbuds', 'graded-card', 'sneaker', 'watch-parts',
+  'phone', 'gold-coin', 'graded-card', 'royal-oak', 'tourbillon',
+]
+export function adventGift(day: number): Product {
+  const id = adventGifts[Math.min(24, Math.max(0, day - 1))]
+  return products.find((p) => p.id === id) || products[0]
+}
+export type AdventState = 'Missed' | 'Locked' | 'Open today' | 'Collected'
+export function adventState(
+  day: number,
+  claimed: number[],
+  today = ADVENT_DAY,
+): AdventState {
+  if (day < today) return claimed.includes(day) ? 'Collected' : 'Missed'
+  if (day > today) return 'Locked'
+  return claimed.includes(day) ? 'Collected' : 'Open today'
+}

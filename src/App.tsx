@@ -45,6 +45,8 @@ export default function App() {
           <Route path="rewards" element={<Rewards />} />
           <Route path="advent" element={<Advent />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="pack/:id" element={<Home />} />
+          <Route path="product/:id" element={<Home />} />
           <Route
             path="account"
             element={<Navigate to="/account/profile" replace />}
