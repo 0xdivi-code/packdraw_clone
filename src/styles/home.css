@@ -52,8 +52,6 @@
   top: 44px;
   width: 0;
   height: 0;
-  animation: wheel-spin 180s linear infinite;
-  will-change: transform;
 }
 .wheel-spoke {
   position: absolute;
@@ -89,10 +87,6 @@
   pointer-events: none;
   user-select: none;
 }
-.wheel-stage:hover .wheel-rotor,
-.wheel-stage:focus-within .wheel-rotor {
-  animation-play-state: paused;
-}
 .wheel-card:hover,
 .wheel-card:focus-visible {
   transform: translateX(-50%) translateY(-5px) rotate(var(--tilt, 0deg));
@@ -116,14 +110,6 @@
 .wheel-fade-right {
   right: 0;
   background: linear-gradient(270deg, var(--home) 4%, transparent);
-}
-@keyframes wheel-spin {
-  from {
-    transform: rotate(0);
-  }
-  to {
-    transform: rotate(360deg);
-  }
 }
 .hero-copy {
   position: relative;

@@ -21,16 +21,15 @@ import { LiveStrip, PackTile, SectionTitle } from '../components/UI'
 
 /* ---------------------------------------------------------------- pack wheel */
 
-/** One turn of the wheel in seconds; each 10° step therefore takes 2.5s. */
+/** Six winter packs repeated across the static banner arc. */
 const WHEEL_CARDS = Array.from({ length: 54 }, (_, i) => ({
   pack: winterPacks[i % 6],
   tilt: i % 2 ? 4.5 : -4.5,
 }))
 
 /**
- * The hero banner: a shallow circular carousel. Each pack sits at the top of a
- * 1500px spoke around a centre below the fold, so only the small visible arc
- * shows and the packs appear to glide along a gentle curve as the rotor turns.
+ * The hero banner: a shallow static arc. Each pack sits at the top of a 1500px
+ * spoke around a centre below the fold, so only the small visible arc shows.
  */
 function PackWheel() {
   const feed = useVault((s) => s.open)
