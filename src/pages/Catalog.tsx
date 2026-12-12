@@ -44,6 +44,7 @@ import {
   rewardReadyAt,
   rewardStatus,
   until,
+  untilNextMidnight,
   nextAt,
   endOfWeek,
   startOfNextMonth,
@@ -365,8 +366,16 @@ export function Packs() {
   )
 }
 export function Rewards() {
-  const { username, avatar, xp, open, rewardClaims, claimReward, notify } =
-    useVault()
+  const {
+    username,
+    avatar,
+    xp,
+    open,
+    rewardClaims,
+    claimReward,
+    notify,
+    signedIn,
+  } = useVault()
   const level = levelOf(xp)
   const [, setTick] = useState(0)
   // Re-render once a second so reward availability stays accurate.
@@ -392,15 +401,21 @@ export function Rewards() {
                 {['day', '7 days', '30 days'][i]}.
               </p>
               {status === 'Claim now' ? (
+                // The reference gates claims behind a signed-in account
+                // ("Login to Claim"); mirror that with the demo profile.
                 <button
                   className="btn blue"
                   onClick={() => {
+                    if (!signedIn) {
+                      open({ type: 'auth', mode: 'signin' })
+                      return
+                    }
                     claimReward(v)
                     notify(`${v} reward claimed · +${REWARD_XP[v]} XP`)
                   }}
                 >
                   <Gift size={14} />
-                  Claim now
+                  {signedIn ? 'Claim now' : 'Login to Claim'}
                 </button>
               ) : (
                 <button className="btn subtle" disabled>
@@ -652,7 +667,15 @@ export function Events() {
 }
 export function Advent() {
   const { open, claimedDays, prefs, notify } = useVault()
+  const [, setTick] = useState(0)
+  // The next door opens at local midnight; show a live countdown like the
+  // reference's "Opens in" line on the next locked day.
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
   const today = adventDay()
+  const midnight = formatDuration(untilNextMidnight())
   const openToday = () => {
     if (today === 0) {
       notify('The advent season opens on December 1, 2026')
@@ -705,6 +728,9 @@ export function Advent() {
               <span className="advent-logo">
                 LOOTVAULT <span>ADVENT</span>
               </span>
+              {day === today + 1 && today > 0 && today < 25 && (
+                <span className="advent-countdown">Opens in {midnight}</span>
+              )}
               {isToday && (
                 <span className="open-day">
                   <Gift size={13} /> Reveal your gift

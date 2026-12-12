@@ -85,6 +85,8 @@ type Vault = {
   toggleFavorite: (id: string) => void
   addXp: (n: number) => void
   collect: (p: Product, source: string) => void
+  sellTrophy: (uid: string) => void
+  splitTrophy: (uid: string) => void
   log: (kind: string, detail: string, value: string, status: string) => void
   addPack: (p: Pack) => void
   addBattle: (b: Battle) => void
@@ -180,6 +182,56 @@ export const useVault = create<Vault>()(
           ].slice(0, 250),
           xp: s.xp + XP_PER_OPEN,
         })),
+      sellTrophy: (uid) =>
+        set((s) => {
+          const item = s.trophies.find((t) => t.uid === uid)
+          if (!item) return s
+          return {
+            trophies: s.trophies.filter((t) => t.uid !== uid),
+            history: [
+              {
+                id: localId().slice(0, 8).toUpperCase(),
+                kind: 'Sale',
+                detail: `${item.name} sold to vault balance`,
+                value: `$${item.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                status: 'Demo sale',
+                date: new Date().toISOString(),
+              },
+              ...s.history,
+            ].slice(0, 300),
+          }
+        }),
+      splitTrophy: (uid) =>
+        set((s) => {
+          const item = s.trophies.find((t) => t.uid === uid)
+          if (!item || item.value < 2) return s
+          const half = Math.round((item.value / 2) * 100) / 100
+          const voucher = (n: number): Trophy => ({
+            ...item,
+            uid: localId(),
+            name: `${item.name} · voucher ${n}/2`,
+            value: half,
+            date: new Date().toISOString(),
+          })
+          return {
+            trophies: [
+              voucher(1),
+              voucher(2),
+              ...s.trophies.filter((t) => t.uid !== uid),
+            ].slice(0, 250),
+            history: [
+              {
+                id: localId().slice(0, 8).toUpperCase(),
+                kind: 'Sale',
+                detail: `${item.name} split into two vouchers`,
+                value: `$${half.toFixed(2)} × 2`,
+                status: 'Demo split',
+                date: new Date().toISOString(),
+              },
+              ...s.history,
+            ].slice(0, 300),
+          }
+        }),
       log: (kind, detail, value, status) =>
         set((s) => ({
           history: [

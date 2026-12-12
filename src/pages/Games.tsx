@@ -663,6 +663,8 @@ export function Deals() {
     </Workspace>
   )
 }
+/** PackDraw publishes a $350,000 cumulative cap on a single Draw session. */
+const DRAW_CAP = 350_000
 export function Draw() {
   const { open, log, notify } = useVault()
   const [difficulty, setDifficulty] = useState<Difficulty>('Medium')
@@ -692,7 +694,7 @@ export function Draw() {
     setState('playing')
   }
   const cashout = () => {
-    const payout = drawPayout(value, multiplier)
+    const payout = Math.min(drawPayout(value, multiplier), DRAW_CAP)
     setLast({ payout, multiplier })
     setState('saved')
     log('Draw', `${difficulty} · ${safeReveals} gems revealed`, money(payout), 'Demo cashout')
@@ -711,7 +713,10 @@ export function Draw() {
     }
     playChime()
     if (next.length === SAFE_TILES(difficulty)) {
-      const each = drawPayout(value, drawMultiplier(difficulty, next.length, target))
+      const each = Math.min(
+        drawPayout(value, drawMultiplier(difficulty, next.length, target)),
+        DRAW_CAP,
+      )
       setLast({ payout: each, multiplier: drawMultiplier(difficulty, next.length, target) })
       setState('saved')
       log('Draw', `${difficulty} · board cleared`, money(each), 'Demo cashout')
@@ -821,8 +826,10 @@ export function Draw() {
               {HAZARDS[difficulty]} hazard{HAZARDS[difficulty] > 1 ? 's' : ''} ·{' '}
               {SAFE_TILES(difficulty)} gems
             </span>
+            <span className="draw-cap">Session cap {money(DRAW_CAP)}</span>
             <span>
-              Cashout now <b>{money(drawPayout(value, multiplier))}</b>
+              Cashout now{' '}
+              <b>{money(Math.min(drawPayout(value, multiplier), DRAW_CAP))}</b>
             </span>
           </div>
           {active ? (
@@ -832,7 +839,8 @@ export function Draw() {
               onClick={cashout}
             >
               <Flag size={16} />
-              Cash out · {money(drawPayout(value, multiplier))} demo value
+              Cash out · {money(Math.min(drawPayout(value, multiplier), DRAW_CAP))}{' '}
+              demo value
             </button>
           ) : (
             <button
@@ -864,7 +872,10 @@ export function Draw() {
           </div>
         </div>
       </section>
-      <DemoNote>Free local game. Scores have no monetary value.</DemoNote>
+      <DemoNote>
+        Free local game. Scores have no monetary value. The {money(DRAW_CAP)}{' '}
+        session cap mirrors the figure PackDraw publishes for Draw.
+      </DemoNote>
     </Workspace>
   )
 }

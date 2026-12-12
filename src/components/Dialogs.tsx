@@ -1241,7 +1241,9 @@ function GiftDialog({ day }: { day: number }) {
   )
 }
 function Trophies() {
-  const { trophies, close } = useVault()
+  const { trophies, close, sellTrophy, splitTrophy, notify } = useVault()
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const item = trophies.find((t) => t.uid === confirm)
   return (
     <Modal title="Your Trophy Case" wide>
       <div className="modal-body">
@@ -1249,7 +1251,8 @@ function Trophies() {
           <>
             <p className="muted">
               {trophies.length} demo collectible
-              {trophies.length !== 1 ? 's' : ''} saved in your vault.
+              {trophies.length !== 1 ? 's' : ''} saved in your vault. Sell for
+              demo balance or split into two equal vouchers.
             </p>
             <div className="trophy-grid">
               {trophies.map((t: SavedTrophy) => (
@@ -1259,6 +1262,24 @@ function Trophies() {
                   <strong>{t.name}</strong>
                   <b>{money(t.value)}</b>
                   <small>{t.source}</small>
+                  <div className="trophy-actions">
+                    <button
+                      className="btn subtle small"
+                      onClick={() => setConfirm(t.uid)}
+                    >
+                      Sell
+                    </button>
+                    <button
+                      className="btn subtle small"
+                      disabled={t.value < 2}
+                      onClick={() => {
+                        splitTrophy(t.uid)
+                        notify('Split into two equal vouchers')
+                      }}
+                    >
+                      Split
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1275,9 +1296,35 @@ function Trophies() {
             }
           />
         )}
+        {item && (
+          <div className="sell-confirm" role="alertdialog" aria-label="Confirm sale">
+            <div>
+              <strong>Sell {item.name}?</strong>
+              <p>
+                Selling is final — the collectible cannot be recovered. You
+                receive {money(item.value)} in demo balance.
+              </p>
+            </div>
+            <div className="sell-confirm-actions">
+              <button className="btn subtle small" onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn blue small"
+                onClick={() => {
+                  sellTrophy(item.uid)
+                  setConfirm(null)
+                  notify(`Sold ${item.name} for ${money(item.value)}`)
+                }}
+              >
+                Sell for {money(item.value)}
+              </button>
+            </div>
+          </div>
+        )}
         <DemoNote>
-          Collectibles are stored on this device and cannot be sold, shipped, or
-          withdrawn.
+          Collectibles are stored on this device. Selling and splitting only
+          change local demo records — nothing ships and nothing pays out.
         </DemoNote>
       </div>
     </Modal>

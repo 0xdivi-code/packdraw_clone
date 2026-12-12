@@ -1955,3 +1955,137 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------- reverse-engineering pass */
+.advent-countdown {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #1d2531cc;
+  font-family: Outfit, sans-serif;
+  font-size: 8.5px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: #eef3fa;
+}
+.draw-cap {
+  color: var(--dim);
+  font-size: 10px;
+}
+.fairness-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 18px 0;
+}
+.fairness-form > label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.fairness-form .input {
+  margin-top: 5px;
+}
+.fairness-form > label:last-child {
+  grid-column: 1 / -1;
+  max-width: 220px;
+}
+.nonce-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+.nonce-field button {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: #333a43;
+  font-size: 15px;
+  line-height: 1;
+}
+.nonce-field button:disabled {
+  opacity: 0.45;
+}
+.nonce-field input {
+  width: 76px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: #1c2026;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.ticket-result {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 7px;
+  background: #1c2026;
+  border: 1px solid var(--line-soft);
+}
+.ticket-result small {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ticket-result strong {
+  font-family: Outfit, sans-serif;
+  font-size: 24px;
+  letter-spacing: 1px;
+  color: #e9edf3;
+}
+.ticket-result span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.sell-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 7px;
+  background: #2a2118;
+  border: 1px solid #c9a45155;
+}
+.sell-confirm strong {
+  font-family: Outfit, sans-serif;
+  font-size: 13px;
+}
+.sell-confirm p {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #d6c39c;
+  max-width: 420px;
+}
+.sell-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+.trophy-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.trophy-actions .btn {
+  flex: 1;
+  min-height: 27px;
+  font-size: 11px;
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .fairness-form {
+    grid-template-columns: 1fr;
+  }
+  .fairness-form > label:last-child {
+    max-width: none;
+  }
+}

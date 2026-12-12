@@ -1,0 +1,16 @@
+{
+  "record": "reference-access-probe",
+  "date": "2026-12-11",
+  "reference": "https://packdraw.com/en",
+  "dns_resolves": true,
+  "dns_addresses": ["64.239.109.193", "64.239.109.129", "64.239.123.193"],
+  "tcp_443_connect": true,
+  "tls_handshake": "FAILED: OpenSSL SSL_connect: SSL_ERROR_SYSCALL (connection reset during handshake)",
+  "http_status": null,
+  "browser_navigations_attempted": 4,
+  "browser_errors": ["net::ERR_CONNECTION_CLOSED"],
+  "rea_cdp_provider_control_test": "PASS - capture-web-screenshot returned Evidence ev_1ec0a6994de055c55d7946088f8f79b202d45cb4e427f8230145a860b7739a31 for http://127.0.0.1:4173",
+  "rea_cdp_packdraw_result": "target_not_allowed / blank document - the tab title was the URL string, meaning no document loaded",
+  "rea_playwright_capture": "execution_failure: 'Scenario navigation failed before the initial state was captured' (Chromium 158.0.8127.0, recorded)",
+  "conclusion": "The sandbox network egress allowlist permits only github.com, registry.npmjs.org, pypi.org and files.pythonhosted.org. packdraw.com completes DNS and TCP but its TLS handshake is reset, so no HTTP response, asset, script, API call or rendered document can be captured by any REA web provider, browser, or CLI tool. This is a network reachability limitation, not an REA capability defect."
+}

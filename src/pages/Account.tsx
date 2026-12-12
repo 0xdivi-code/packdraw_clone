@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { accountSections, money, settingsSections, slug } from '../lib/data'
 import { localId, useVault } from '../lib/store'
+import { ticketNumber } from '../lib/gameLogic'
 import {
   Avatar,
   CopyButton,
@@ -400,40 +401,113 @@ function Fairness() {
     () =>
       sessionStorage.getItem('lv-fairness-seed') || 'lv-preview-82a1e4c77b09',
   )
+  const [clientSeed, setClientSeed] = useState('my-client-seed')
+  const [serverSeed, setServerSeed] = useState('demo-server-seed')
+  const [nonce, setNonce] = useState(0)
+  const ticket = ticketNumber(clientSeed || 'client', serverSeed || 'server', nonce)
   return (
-    <section className="account-panel panel">
-      <span className="feature-icon">
-        <Fingerprint size={27} />
-      </span>
-      <h2>Fairness & transparency</h2>
-      <p>
-        Every pack preview lists its possible items and exact demo odds.
-        Outcomes use your browser’s cryptographic random-number generator, not a
-        blockchain or external gaming service.
-      </p>
-      <div className="muted-well">
-        <h3>Local session reference</h3>
-        <div className="row justify-between">
-          <code>{seed}</code>
-          <CopyButton text={seed} small />
+    <>
+      <section className="account-panel panel">
+        <span className="feature-icon">
+          <Fingerprint size={27} />
+        </span>
+        <h2>Fairness & transparency</h2>
+        <p>
+          Every pack preview lists its possible items and exact demo odds.
+          Outcomes use your browser’s cryptographic random-number generator, not a
+          blockchain or external gaming service.
+        </p>
+        <div className="muted-well">
+          <h3>Local session reference</h3>
+          <div className="row justify-between">
+            <code>{seed}</code>
+            <CopyButton text={seed} small />
+          </div>
         </div>
-      </div>
-      <button
-        className="btn subtle"
-        onClick={() => {
-          const next = `lv-preview-${localId().slice(0, 12)}`
-          setSeed(next)
-          sessionStorage.setItem('lv-fairness-seed', next)
-        }}
-      >
-        <RefreshCw size={14} />
-        Rotate reference
-      </button>
-      <DemoNote>
-        This reference identifies a session; it is not a cryptographic proof of
-        a draw. No real wagers are accepted.
-      </DemoNote>
-    </section>
+        <button
+          className="btn subtle"
+          onClick={() => {
+            const next = `lv-preview-${localId().slice(0, 12)}`
+            setSeed(next)
+            sessionStorage.setItem('lv-fairness-seed', next)
+          }}
+        >
+          <RefreshCw size={14} />
+          Rotate reference
+        </button>
+        <DemoNote>
+          This reference identifies a session; it is not a cryptographic proof of
+          a draw. No real wagers are accepted.
+        </DemoNote>
+      </section>
+      <section className="account-panel panel">
+        <span className="feature-icon">
+          <Fingerprint size={27} />
+        </span>
+        <h2>Ticket-number demonstrator</h2>
+        <p>
+          PackDraw publishes how a draw becomes a ticket: SHA-512 of{' '}
+          <code>clientSeed:serverSeed:nonce</code>, read as an integer, reduced
+          modulo 1,000,000 and shifted into 1–1,000,000. Every item then owns a
+          slice of that range. This reproduces that published arithmetic locally
+          so you can inspect it.
+        </p>
+        <div className="fairness-form">
+          <label>
+            Client seed
+            <input
+              className="input full"
+              value={clientSeed}
+              maxLength={64}
+              onChange={(e) => setClientSeed(e.target.value)}
+            />
+          </label>
+          <label>
+            Server seed
+            <input
+              className="input full"
+              value={serverSeed}
+              maxLength={64}
+              onChange={(e) => setServerSeed(e.target.value)}
+            />
+          </label>
+          <label>
+            Nonce
+            <div className="nonce-field">
+              <button
+                aria-label="Decrease nonce"
+                disabled={nonce === 0}
+                onClick={() => setNonce(Math.max(0, nonce - 1))}
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min="0"
+                value={nonce}
+                onChange={(e) =>
+                  setNonce(Math.max(0, Math.floor(Number(e.target.value) || 0)))
+                }
+                aria-label="Nonce"
+              />
+              <button aria-label="Increase nonce" onClick={() => setNonce(nonce + 1)}>
+                +
+              </button>
+            </div>
+          </label>
+        </div>
+        <div className="ticket-result" role="status" aria-live="polite">
+          <small>Ticket number</small>
+          <strong>{ticket.toString()}</strong>
+          <span>Range 1 – 1,000,000</span>
+        </div>
+        <DemoNote>
+          This demonstrates a published formula. It cannot prove that a server
+          committed to a seed, because that needs a server-provided commitment we
+          do not have. It is not evidence of fairness.
+        </DemoNote>
+      </section>
+    </>
   )
 }
 function OtherSettings({ name }: { name: string }) {
